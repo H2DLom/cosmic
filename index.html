@@ -107,7 +107,7 @@
 <script>
 (() => {
   // versión: nombre de color CSS y su número (igual que en version.js)
-  const VERSION = { num: 78, name: 'LightSkyBlue' };
+  const VERSION = { num: 79, name: 'LightSlateGray' };
   { const v = document.getElementById('ver'); v.style.setProperty('--ver', VERSION.name.toLowerCase()); v.setAttribute('aria-label', `Versión ${VERSION.num}, ${VERSION.name}`); v.lastChild.textContent = `v${VERSION.num} · ${VERSION.name}`;
     const [r, g, b] = getComputedStyle(v.firstChild).backgroundColor.match(/\d+/g).map(Number);
     if (0.299 * r + 0.587 * g + 0.114 * b < 110) v.style.background = '#ece8f8'; }
@@ -364,7 +364,7 @@
     const cells = s('g', {}, g), lit = s('g', p.art ? { transform: `translate(${p.art.x},${p.art.y})`, 'pointer-events': 'none' } : {}, g), owned = s('g', {}, g);
     if (p.art && p.art.over && !plain) p.art.over.forEach(i => piece(i, lit));
     if (p.art && p.art.shade && !p.art.under && !plain) p.art.shade.forEach(i => piece(i, lit));
-    const targets = new Map(options().filter(o => o.node && trail.length).map(o => [o.node, o]));
+    const targets = new Map(options().filter(o => o.node && trail.length && !stays(o)).map(o => [o.node, o]));
     const top = s('g', {}, svg), chosen = V.landing && !P ? picks() : [], spots = V.landing && !P ? V.landing.options.map(o => o.node) : [];
     nodes.forEach(n => {
       const cls = 'prov' + (targets.has(n.id) || spots.includes(n.id) ? ' target' : '') + (chosen.includes(n.id) ? ' sel' : '') + (sel && sel.id === n.id ? ' sel' : '');
@@ -474,11 +474,16 @@
     box.x += Math.sign(best.x - cx) * Math.max(0, Math.abs(best.x - cx) - dx); box.y += Math.sign(best.y - cy) * Math.max(0, Math.abs(best.y - cy) - dy);
   }
 
+  // De una casilla de arriba a otra donde está otra unidad tuya que no se va: tocarla es elegirla, no moverse encima.
+  function stays(o) {
+    if (!sel || !o.code || o.code[0] !== 'm' || !V.units.some(u => u.id === o.node) || (draft[o.node] && 'mp'.includes(draft[o.node].code[0]))) return false;
+    const t = id => (V.planets.flatMap(p => p.nodes).find(n => n.id === id) || {}).type; return t(sel.id) === 'orbit' && t(o.node) === 'orbit';
+  }
   function tap(id, aboard) {
     if (turn != null) return;
     if (V.landing) { if (V.landing.options.some(o => o.node === id)) togglePick(id); return; }
     // en una casilla puede haber dos a quien elegir: la flota y la tropa que lleva, que tiene su propia ficha
-    const all = trail.length ? options().filter(x => x.node === id) : [], o = aboard ? all.find(x => x.aboard) : all[0];
+    const all = trail.length ? options().filter(x => x.node === id && !stays(x)) : [], o = aboard ? all.find(x => x.aboard) : all[0];
     if (all.length > 1 && !aboard) { if (!trail[trail.length - 1].ask) choose({ node: id, label: all[1].label, ask: 1, opts: all }); return; }
     if (o) { choose(o); return; }
     if (trail[1] && trail[1].node === id) return;   // ya está elegida como unidad apoyada
