@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Cosmic Tournament · Reglas</title>
+<!-- Página pública de los jugadores: solo lo que pueden saber desde el primer turno. Lo que se aprende después llega desde la página de cada uno. -->
+<style>
+  :root { color-scheme: dark; --bg: #0e061c; --panel: #170c2b; --line: #35285a; --text: #ece8f8; --muted: #a79fc4; --mint: #64ffda; --gold: #fbbf24; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 system-ui, sans-serif; }
+  main { max-width: 660px; margin: 0 auto; padding: 22px 18px 60px; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; text-wrap: balance; }
+  h2 { font-size: 20px; margin: 34px 0 8px; color: var(--mint); }
+  p { margin: 8px 0; } ul, ol { margin: 8px 0; padding-left: 22px; } li { margin: 6px 0; }
+  .lead { color: var(--muted); }
+  dl { margin: 8px 0; } dt { font-weight: 700; margin-top: 12px; } dd { margin: 2px 0 0; }
+  .ej { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+  .new { border-left: 3px solid var(--mint); padding-left: 14px; margin: 18px 0; } .new h3 { margin: 0 0 4px; font-size: 18px; } [hidden] { display: none; }
+  b { color: #fff; } a { color: var(--mint); }
+</style>
+</head>
+<body>
+<main>
+<h1>Cosmic Tournament: las reglas</h1>
+<p class="lead">Es Diplomacy en un planeta: no hay dados, todos mueven a la vez y nadie está obligado a cumplir lo que promete.</p>
+<p class="lead" id="fase">Estas son las reglas del comienzo. Durante la partida pueden aparecer otras: abre siempre esta hoja desde tu página, con el botón «Reglas».</p>
+
+<section id="basico">
+<h2>Lo básico</h2>
+<ul>
+  <li>Compites por los <b>centros de suministro</b>, los territorios con estrella. Cuantos más tengas, más unidades puedes mantener. En la clasificación manda quien tiene más.</li>
+  <li id="basico-1">Tus unidades son <b>ejércitos (A)</b>.</li>
+  <li>En cada casilla cabe una sola unidad, y todas tienen la misma fuerza: 1.</li>
+  <li>Habla con quien quieras, promete y miente. Las órdenes son secretas hasta que se resuelven.</li>
+</ul>
+</section>
+
+<section id="ganar">
+<h2>Cómo se gana</h2>
+<p id="ganar-1">Gana quien llegue a controlar <b>la mitad de todos los centros de la partida</b>. Se mira al acabar cada turno. El DJ lleva la cuenta.</p>
+</section>
+
+<h2>Cómo va una partida</h2>
+<ol>
+  <li><b>Aterrizaje.</b> Eliges tres centros por orden de preferencia. Si dos vais al mismo, rebotáis y pasáis a la opción siguiente. Quien agota las tres va a uno de los que queden libres. Empiezas con un ejército.</li>
+  <li><b>Turno.</b> Todos mandan sus órdenes, se resuelven a la vez y, si han expulsado a alguna unidad, su dueño la retira.</li>
+  <li><b>Ciclo.</b> Son dos turnos.</li>
+</ol>
+<p>Un centro pasa a ser tuyo si tienes una unidad en él al acabar el turno, y sigue siéndolo aunque te vayas, hasta que otro lo ocupe.</p>
+
+<section id="mover">
+<h2>Dónde se mueven</h2>
+<p>El <b>ejército</b> va por tierra, a un territorio vecino.</p>
+<p id="mover-1">Alrededor de tu planeta verás casillas de órbita y de espacio. De momento no se puede ir a ellas.</p>
+</section>
+<section id="ordenes">
+<h2>Las órdenes</h2>
+<dl>
+  <dt>Mover</dt><dd>Ir a una casilla. Si está ocupada, es un ataque.</dd>
+  <dt>Mantener</dt><dd>Quedarse quieta. Es lo que hace una unidad sin orden.</dd>
+  <dt>Apoyar</dt><dd>Ayudar a otra unidad en vez de moverte: le sumas 1 de fuerza. Está explicado justo debajo.</dd>
+</dl>
+</section>
+
+<section id="apoyo">
+<h2>El apoyo</h2>
+<p>La unidad que apoya <b>no se mueve</b>: le presta su fuerza a otra, que puede ser tuya o de otro jugador. Hay dos formas de hacerlo:</p>
+<ul>
+  <li><b>Apoyar para que se mantenga.</b> La otra unidad se queda quieta y aguanta mejor si la atacan.</li>
+  <li><b>Apoyar para que entre.</b> La otra unidad se mueve a una casilla y llega con más fuerza. Tienes que decir a cuál va: si al final va a otra, el apoyo no cuenta.</li>
+</ul>
+<p>Lo que importa es <b>dónde está la pelea</b>: la casilla que se defiende o en la que se quiere entrar. Tu unidad tiene que alcanzarla, y un ejército solo alcanza los <b>territorios vecinos</b>.</p>
+<div class="ej"><b>Ejemplo.</b> Tu ejército quiere entrar en un territorio donde hay un enemigo. Otro ejército tuyo, vecino de ese territorio, apoya el movimiento. Atacas con 2 y el enemigo defiende con 1: entras. Si alguien lo apoya a él para que se mantenga, son 2 contra 2 y rebotas.</div>
+</section>
+<h2>Quién gana un choque</h2>
+<ul>
+  <li>Gana quien tiene <b>más fuerza</b>: 1 por la unidad y 1 por cada apoyo.</li>
+  <li>En un <b>empate</b> no entra nadie: todos rebotan y se quedan donde estaban. Quien defendía conserva su sitio.</li>
+  <li>Un apoyo <b>se corta</b> si otra facción ataca a la unidad que apoya, aunque el ataque rebote. Hay una excepción: si el ataque viene de la casilla contra la que apoya, solo se corta si la expulsan.</li>
+  <li>No puedes expulsar a tus propias unidades.</li>
+</ul>
+
+<h2>Retiradas</h2>
+<p>Una unidad expulsada se retira a una casilla vecina libre, pero no a la de quien la atacó ni a una donde haya habido un choque. Si no hay adónde ir, o si dos se retiran al mismo sitio, se pierden.</p>
+
+<section id="construir">
+<h2>Construcción</h2>
+  <p>Al acabar cada <b>ciclo</b> se cuentan los centros. Puedes tener tantas unidades como centros:</p>
+  <ul>
+    <li id="construir-1">Si te faltan unidades, construyes ejércitos en cualquier centro tuyo que esté vacío.</li>
+    <li>Si te sobran, eliges cuáles disuelves.</li>
+  </ul>
+<ul>
+  <li>Si tienes todos los centros del planeta, mantienes gratis una unidad más.</li>
+</ul>
+</section>
+
+<h2>Cómo mandar tus órdenes</h2>
+<ol>
+  <li>Abre tu enlace personal. No lo compartas: quien lo tenga ve lo mismo que tú.</li>
+  <li>Toca una unidad, elige la orden y toca el destino.</li>
+  <li>Pulsa «Enviar por WhatsApp» y mándaselo <b>solo al DJ</b>, con el mensaje entero.</li>
+  <li>Si cambias de idea, envía otro antes de que se cierre el turno. Vale el último.</li>
+</ol>
+
+<h2>Si no mandas órdenes</h2>
+<ul>
+  <li>Si fallas un turno, tus unidades se quedan quietas.</li>
+  <li>Si pasas dos turnos seguidos sin mandar nada, un bot se encarga de tu facción. Solo defiende lo que tienes: nunca ataca.</li>
+  <li>En cuanto vuelvas a mandar órdenes, recuperas el mando.</li>
+</ul>
+</main>
+<script>
+// Los apartados que se aprenden durante la partida los deja preparados la página del jugador al pulsar «Reglas».
+(() => {
+  let more; try { more = JSON.parse(localStorage.getItem('ct_reglas') || 'null'); } catch (e) { /* sin almacenamiento */ }
+  if (!more || !(more.add || []).length) return;
+  const make = (tag, text) => { const e = document.createElement(tag); String(text).split('**').forEach((x, i) => { if (i % 2) { const b = document.createElement('b'); b.textContent = x; e.append(b); } else e.append(x); }); return e; };
+  (more.hide || []).forEach(id => { const e = document.getElementById(id); if (e) e.hidden = true; });
+  document.getElementById('fase').textContent = 'Lo que lleva una raya verde al lado es lo que se ha ido sumando durante la partida.';
+  const last = {};
+  more.add.forEach(({ after, title, blocks }) => {
+    const at = last[after] || document.getElementById(after), box = document.createElement('section'); if (!at) return;
+    box.className = 'new'; if (title) box.append(make('h3', title));
+    blocks.forEach(b => Object.entries(b).forEach(([tag, v]) => {
+      if (tag === 'p') { box.append(make('p', v)); return; }
+      const list = document.createElement(tag); v.forEach(x => { if (tag === 'dl') list.append(make('dt', x[0]), make('dd', x[1])); else list.append(make('li', x)); }); box.append(list);
+    }));
+    at.after(box); last[after] = box;
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Cosmic Tournament</title>
+<!-- Página pública de los jugadores. No poner aquí nada que no deban saber: todo lo que muestra llega en su vista. -->
+<style>
+  :root { color-scheme: dark; --bg: #0e061c; --panel: #170c2b; --line: #35285a; --text: #ece8f8; --muted: #a79fc4; --mint: #64ffda; --gold: #fbbf24; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  body { display: grid; grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr) 390px; grid-template-areas: "top top" "map nav" "map act" "map side"; height: 100dvh; }
+  main { display: flex; flex-direction: column; }
+  nav { grid-area: nav; display: flex; background: var(--panel); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  nav button { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 6px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 11.5px; }
+  nav button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  nav button[aria-selected=true] { color: var(--mint); box-shadow: inset 0 2px var(--mint); }
+  nav button.new::after { content: ""; position: absolute; top: 6px; left: calc(50% + 9px); width: 9px; height: 9px; border-radius: 50%; background: #ff5d5d; }
+  #old { order: -1; margin: 0; padding: 0 12px 4px; color: var(--gold); }
+  #act { grid-area: act; padding: 8px 12px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg); }
+  #act:empty { display: none; }
+  #act .line { display: flex; align-items: center; gap: 8px; } #act .line > :first-child { flex: 1; min-width: 0; }
+  #act .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  #act .quick button { padding: 9px 2px; font-size: 13.5px; overflow-wrap: anywhere; } #act .quick button.on { background: #64ffda1f; }
+  #act .line > .ask { flex: none; width: 44px; text-align: center; } #act .ask + span { flex: 1; } #act .ask[aria-expanded=true] { border-color: var(--mint); color: var(--mint); }
+  #act p { margin: 6px 0 0; } #act output { min-width: 80px; text-align: center; color: var(--gold); font-weight: 700; }
+  .go { display: inline; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
+  .ico { width: 24px; height: 24px; flex: none; vertical-align: middle; } button:has(> .ico) { display: inline-flex; align-items: center; gap: 7px; }
+  .econ { width: 100%; border-collapse: collapse; } .econ td { padding: 5px 0; border-bottom: 1px solid var(--line); } .econ td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; } .econ tr:last-child td { border-bottom: 0; font-weight: 700; }
+  .big { font-size: 26px; font-weight: 700; } .plus { color: #4ade80; } .minus { color: #ff8a94; }
+  .extra { fill: transparent; stroke: none; cursor: pointer; } .extra.target { stroke: var(--gold); stroke-width: 4; stroke-dasharray: 7 4; }
+  .flash { fill: none; stroke: #fff; stroke-width: 4; pointer-events: none; animation: flash 2.6s ease-out both; } @keyframes flash { 0%, 30%, 60% { opacity: 1; } 15%, 45%, 75%, 100% { opacity: 0; } }
+  header { grid-area: top; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  header .who { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 7px; border: 1px solid #000; }
+  .muted { color: var(--muted); font-size: 13px; }
+  main { grid-area: map; position: relative; min-height: 0; overflow: hidden; }
+  #map { width: 100%; flex: 1; min-height: 0; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #tabs { order: -1; flex: none; display: flex; gap: 6px; padding: 8px; overflow-x: auto; align-items: center; scrollbar-width: thin; }
+  #tabs > * { flex: none; white-space: nowrap; } #tabs button { padding: 6px 11px; } #tabs b .ico { margin-right: 8px; }
+  #tabs b { font-size: 18px; text-shadow: 0 0 6px #000; }
+  aside { grid-area: side; overflow-y: auto; border-left: 1px solid var(--line); padding: 14px; }
+  h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; }
+  h2:first-child { margin-top: 0; }
+  button, .file { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; cursor: pointer; }
+  button:hover, .file:hover { border-color: var(--mint); }
+  button:focus-visible { outline: 2px solid var(--mint); outline-offset: 1px; }
+  button.on { border-color: var(--mint); color: var(--mint); }
+  button.primary { background: var(--mint); color: #062a22; border-color: var(--mint); font-weight: 700; }
+  button:disabled { opacity: .45; cursor: default; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+  .unit { display: block; width: 100%; text-align: left; margin-bottom: 8px; }
+  .unit small { display: block; color: var(--muted); }
+  .unit.done { width: calc(100% - 22px); margin-left: 22px; padding: 6px 12px; border-style: dashed; color: var(--muted); } .unit.done small { color: var(--mint); } .unit.todo { border-left: 4px solid var(--gold); }
+  #act .next { white-space: nowrap; border-color: var(--gold); } #act .next kbd { font: inherit; font-size: 12px; color: var(--muted); } @media (max-width: 760px) { #act .next kbd { display: none; } }
+  ul { margin: 0; padding-left: 18px; } li { margin: 3px 0; }
+  #msg { max-width: 460px; margin: 12vh auto; padding: 20px; text-align: center; grid-column: 1 / -1; }
+  .prov { stroke-width: 1.8; stroke-linejoin: round; cursor: pointer; }
+  .prov.target { stroke: var(--gold); stroke-width: 4; stroke-dasharray: 7 4; }
+  .prov.sel { stroke: #fff; stroke-width: 4; }
+  .name { font-size: 8.5px; font-weight: 700; text-anchor: middle; fill: #fff; stroke: #000; stroke-width: 2.5px; paint-order: stroke; pointer-events: none; }
+  #tint { position: absolute; left: 80px; bottom: 10px; z-index: 2; min-width: 44px; min-height: 40px; padding: 6px; display: grid; place-items: center; opacity: .85; }
+  #mode { position: absolute; left: 10px; bottom: 10px; z-index: 2; min-width: 62px; min-height: 40px; padding: 6px; display: grid; place-items: center; opacity: .85; }
+  .tok { pointer-events: none; } .tok text { font-weight: 800; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: #000; fill: #fff; stroke-width: 1.6px; }
+  @media (max-width: 760px) {
+    body { grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr); grid-template-areas: "top" "map" "act" "side" "nav"; }
+    aside { border-left: 0; border-top: 1px solid var(--line); max-height: 46dvh; }
+    #act { border-left: 0; border-bottom: 0; border-top: 1px solid var(--line); }
+    nav { border-left: 0; border-bottom: 0; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+    nav button[aria-selected=true]:not([aria-expanded=true]) { box-shadow: none; }
+    header { padding-top: 7px; padding-bottom: 7px; } #ver { top: 9px; }
+  }
+  #ver { position: fixed; top: 13px; right: 12px; z-index: 5; display: flex; align-items: center; flex-direction: row-reverse; cursor: help; font-size: 12px; white-space: nowrap; background: var(--bg); border-radius: 10px; }
+  #ver i { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--text); background: var(--ver); }
+  #ver b { line-height: 18px; }
+  #ver b { max-width: 0; overflow: hidden; opacity: 0; color: var(--ver); transition: max-width .25s, opacity .25s, margin .25s; }
+  #ver:hover b, #ver:focus b { max-width: 220px; opacity: 1; margin: 0 6px; }
+  header { padding-right: 40px; }
+  .rank { width: 100%; border-collapse: collapse; font-size: 14px; } .rank th { text-align: left; color: var(--muted); font-weight: 400; font-size: 12px; } .rank td, .rank th { padding: 3px 6px 3px 0; overflow-wrap: anywhere; }
+  .rank td:first-child { width: 34px; color: var(--muted); } .rank td:last-child, .rank th:last-child { text-align: right; width: 60px; font-variant-numeric: tabular-nums; } .rank .me td { font-weight: 700; color: var(--mint); }
+  #hello { width: min(420px, calc(100% - 32px)); padding: 26px 22px 20px; text-align: center; color: var(--text); background: var(--panel); border: 1px solid var(--mint); border-radius: 14px; }
+  #hello::backdrop { background: #05020ccc; } #hello .ico { width: 96px; height: 96px; } #hello h1 { font-size: 24px; margin: 12px 0 8px; } #hello p { margin: 8px 0; } #hello button { margin-top: 12px; width: 100%; }
+  #hello.red { border-color: #ff2d3d; } #hello.red h1 { color: #ff8a94; }
+  [hidden] { display: none !important; }
+  .alert { border: 1px solid #ff2d3d; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; }
+  .alert h2 { margin-top: 0; color: #ff8a94; }
+</style>
+</head>
+<body>
+<header id="top" hidden></header>
+<span id="ver" tabindex="0" role="img"><i></i><b></b></span>
+<main id="stage" hidden><svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="Mapa"></svg><div id="tabs"></div><button id="mode"></button><button id="tint"></button><p id="old" class="muted" role="status" hidden></p></main>
+<nav id="nav" role="tablist" hidden></nav>
+<div id="act" hidden></div>
+<aside id="side" hidden></aside>
+<dialog id="hello" aria-labelledby="hello-t"></dialog>
+<div id="msg"><p id="msg-text">Cargando…</p><label class="file">Abrir un archivo del DJ<input type="file" id="file" accept=".json" hidden></label></div>
+<script>
+(() => {
+  // versión: nombre de color CSS y su número (igual que en version.js)
+  const VERSION = { num: 70, name: 'LightCyan' };
+  { const v = document.getElementById('ver'); v.style.setProperty('--ver', VERSION.name.toLowerCase()); v.setAttribute('aria-label', `Versión ${VERSION.num}, ${VERSION.name}`); v.lastChild.textContent = `v${VERSION.num} · ${VERSION.name}`;
+    const [r, g, b] = getComputedStyle(v.firstChild).backgroundColor.match(/\d+/g).map(Number);
+    if (0.299 * r + 0.587 * g + 0.114 * b < 110) v.style.background = '#ece8f8'; }
+  const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+  const svg = $('map');
+  // Dibujo de cada unidad (nave y casco) en una caja de 20 × 20, para quien prefiera iconos en vez de letras.
+  const GLYPH = { F: 'M0,-10 C2.6,-7 3.4,-3 3.4,1 L9,6 L9,9 L3.2,7 L2,10 L-2,10 L-3.2,7 L-9,9 L-9,6 L-3.4,1 C-3.4,-3 -2.6,-7 0,-10 Z', A: 'M0,-8 C4.6,-8 7,-5 7,-1 L7,3 L4,7.5 L1.6,7.5 L1.6,1.6 L5,1.6 L5,-1.4 L-5,-1.4 L-5,1.6 L-1.6,1.6 L-1.6,7.5 L-4,7.5 L-7,3 L-7,-1 C-7,-5 -4.6,-8 0,-8 Z' };
+  let icons = false; try { icons = localStorage.getItem('ct_iconos') === '1'; } catch (e) { /* sin almacenamiento */ }
+  // Letra o icono de una unidad; `r` es el radio de su ficha.
+  const mark = (g, type, x, y, r) => icons ? s('path', { d: GLYPH[type], 'fill-rule': 'evenodd', transform: `translate(${x},${y}) scale(${r * 0.064})`, fill: '#fff', stroke: '#000', 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'paint-order': 'stroke' }, g) : s('text', { x, y, 'font-size': r * 1.15 }, g, type);
+  function showMode() {
+    const b = $('mode'); b.replaceChildren(); b.setAttribute('aria-label', icons ? 'Ver las unidades con letras' : 'Ver las unidades con iconos'); b.title = b.getAttribute('aria-label');
+    const g = s('svg', { viewBox: '0 0 48 24', width: 48, height: 24 }, b);   // enseña lo que saldrá al tocarlo
+    ['A', 'F'].forEach((t, i) => icons ? s('text', { x: 12 + 24 * i, y: 12.5, 'font-size': 17, 'font-weight': 800, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: 'currentColor' }, g, t) : s('path', { d: GLYPH[t], 'fill-rule': 'evenodd', transform: `translate(${12 + 24 * i},12) scale(.9)`, fill: 'currentColor' }, g));
+  }
+  // Estilo «mapa»: toda la tierra en beis, para que solo destaquen los colores de las facciones.
+  const PAPER = { land: '#ddd2b4', sc: '#c6b385', edge: '#4d4530' };
+  let plain = false; try { plain = localStorage.getItem('ct_mapa_beis') === '1'; } catch (e) { /* sin almacenamiento */ }
+  function showTint() {
+    const b = $('tint'); b.replaceChildren(); b.title = plain ? 'Ver el mapa con sus colores' : 'Ver el mapa en beis'; b.setAttribute('aria-label', b.title);
+    const g = s('svg', { viewBox: '0 0 24 24', width: 24, height: 24 }, b), c = plain ? ['#0e7490', '#c47409', '#12a247'] : ['#4d6a73', PAPER.land, PAPER.sc];   // enseña lo que saldrá al tocarlo
+    s('circle', { cx: 12, cy: 12, r: 10, fill: c[0], stroke: '#000', 'stroke-width': 1.5 }, g);
+    s('path', { d: 'M5,9 L10,5 L13,11 L8,15 Z', fill: c[1], stroke: '#000' }, g); s('path', { d: 'M13,11 L18,8 L19,14 L13,19 L8,15 Z', fill: c[2], stroke: '#000' }, g);
+  }
+  let full = 0;   // ancho del encuadre sin ampliar
+  const zoomed = () => box && box.w < full * 0.9;
+  let V = null, preview = false, planet = 0, box = null;
+  let sel = null, trail = [];          // unidad elegida y opciones abiertas del menú
+  let draft = {};                      // unidad -> orden; en construcción, código -> orden
+  let draftKey = '';
+  let tab = 'ordenes', open = false;   // pestaña y si el panel está desplegado (en pantallas grandes, siempre)
+  let note = '', flash = null, news = false;
+  const wide = matchMedia('(min-width: 761px)');
+  const when = n => `ciclo ${Math.ceil(n / 2)}, turno ${n % 2 ? 1 : 2}`, When = n => when(n).replace('c', 'C');   // un ciclo son dos turnos
+  let turn = null;                     // ciclo anterior que se está viendo (posición en V.past) o null = ahora
+
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => { if (k === 'onclick') e.onclick = v; else if (v != null && v !== false) e.setAttribute(k, v); });
+    kids.flat().forEach(c => { if (c != null) e.append(c); });
+    return e;
+  }
+  function s(tag, attrs, parent, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  const col = i => V.factions[i].color;
+  const key = l => JSON.stringify(l.code);
+  const PHASES = { landing: 'Aterrizaje', orders: 'Órdenes', retreats: 'Retiradas', builds: 'Construcción' };
+  // aterrizaje: draft es { 1: opción, 2: opción, 3: opción }, por orden de preferencia
+  const picks = () => Object.values(draft).map(l => l.code);
+  const wanted = () => Math.min(V.landing.max, V.landing.options.length);
+  function setPicks(list) {
+    draft = {};
+    list.forEach((id, i) => { const o = V.landing.options.find(x => x.node === id); if (o) draft[i + 1] = { node: id, code: id, text: `${i + 1}.ª opción: ${o.label}` }; });
+  }
+  function togglePick(id) {
+    const list = picks();
+    if (list.includes(id)) setPicks(list.filter(x => x !== id)); else if (list.length < wanted()) setPicks([...list, id]);
+    save(); render();
+  }
+  const leaves = m => m.flatMap(o => o.opts ? leaves(o.opts) : [o]);
+
+  // ------------------------------------------------------------ cargar
+  function say(text) { $('msg').hidden = false; $('msg-text').textContent = text; ['top', 'stage', 'side', 'nav', 'act'].forEach(i => { $(i).hidden = true; }); }
+  const bytes = b64 => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  async function unseal(blob, k) {
+    const raw = bytes(blob), ck = await crypto.subtle.importKey('raw', bytes(k), 'AES-GCM', false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, ck, raw.slice(12));
+    return JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  }
+  async function boot() {
+    let link = location.hash.slice(1);
+    try { if (link) localStorage.setItem('ct_jugador', link); else link = localStorage.getItem('ct_jugador') || ''; } catch (e) { /* sin almacenamiento */ }
+    const [id, k] = link.split('.');
+    if (!id || !k) { say('Entra con el enlace que te ha mandado el DJ.'); return; }
+    let all;
+    try {
+      const r = await fetch('vistas.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      all = await r.json();
+    } catch (e) { say('La partida todavía no está publicada, o no hay conexión. Prueba dentro de un rato.'); return; }
+    if (!all.d || !all.d[id]) { say('Este enlace no es de la partida actual. Pídele uno nuevo al DJ.'); return; }
+    try { show(await unseal(all.d[id], k), false); }
+    catch (e) { console.warn(e); say('No se ha podido abrir tu partida. Comprueba que has copiado el enlace entero o actualiza el navegador.'); }
+  }
+
+  function show(view, isPreview) {
+    V = view; preview = !!isPreview; planet = 0; sel = null; trail = []; draft = {}; box = null; turn = null;
+    draftKey = `ct_jugador_borrador_${V.me.id}_${V.cycle}_${V.phase}`;
+    if (!preview) try {
+      // solo se recuperan las órdenes que siguen siendo posibles
+      const old = JSON.parse(localStorage.getItem(draftKey) || '{}');
+      V.units.forEach(u => { const l = leaves(u.menu).find(x => key(x) === old[u.id]); if (l) draft[u.id] = l; });
+      if (V.landing) setPicks(Object.values(old).map(x => JSON.parse(x)));
+      if (V.build) V.build.options.forEach(o => { if (old[key(o)]) draft[key(o)] = o; });
+    } catch (e) { /* sin borrador */ }
+    $('msg').hidden = true; ['top', 'stage', 'nav', 'act'].forEach(i => { $(i).hidden = false; });
+    tab = 'ordenes'; open = V.phase !== 'orders'; note = ''; news = !!(V.alert || V.events.length); names = null;
+    if ($('hello').open) $('hello').close();
+    render(); welcome();
+  }
+  // Avisos importantes: llegan en la vista y se enseñan, de uno en uno, hasta que se cierran una vez.
+  function welcome(i = 0) {
+    const w = (V.pop || [])[i], k = w && 'ct_jugador_visto_' + w.id; if (!w) return;
+    try { if (!preview && localStorage.getItem(k)) { welcome(i + 1); return; } } catch (e) { /* sin almacenamiento */ }
+    if (w.planet != null) { planet = w.planet; render(); }
+    const d = $('hello'), read = () => { if (!preview) try { localStorage.setItem(k, '1'); } catch (e) { /* nada */ } };
+    d.replaceChildren(...[icon(w.icon), h('h1', { id: 'hello-t' }, w.title), ...w.lines.map(x => h('p', {}, x)), h('button', { class: 'primary', onclick: () => { read(); d.close(); welcome(i + 1); } }, w.ok)].filter(Boolean));
+    d.className = w.red ? 'red' : ''; d.oncancel = e => { e.preventDefault(); d.querySelector('button').click(); };   // Escape o el botón de atrás
+    d.showModal();
+  }
+  function save() {
+    if (preview) return;
+    try { localStorage.setItem(draftKey, JSON.stringify(Object.fromEntries(Object.entries(draft).map(([k, l]) => [k, key(l)])))); } catch (e) { /* nada */ }
+  }
+
+  // -------------------------------------------------------------- mapa
+  const options = () => !sel ? [] : trail.length ? trail[trail.length - 1].opts : sel.menu;
+  function hex(x, y, r, turn) { return Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 3 * i + (turn ? Math.PI / 6 : 0); return `${(x + r * Math.cos(a)).toFixed(1)},${(y + r * Math.sin(a)).toFixed(1)}`; }).join(' '); }
+
+  // Icono de un planeta (el dibujo con el que se reconoce).
+  function icon(k) {
+    const i = k && (V.icons || {})[k]; if (!i) return null;
+    const e = s('svg', { class: 'ico', viewBox: i.box, 'aria-hidden': 'true' }); i.items.forEach(x => s(x.tag, x.attrs, e)); return e;
+  }
+
+  // Los nombres de sitios que salen en un texto se pueden pulsar y llevan a su casilla.
+  let names = null;
+  function linked(text) {
+    if (!names) {
+      const at = new Map(); V.planets.forEach((p, i) => { at.set(p.name, { i }); }); V.planets.forEach((p, i) => p.nodes.forEach(n => at.set(n.name, { i, id: n.id })));
+      const list = [...at.keys()].filter(Boolean).sort((a, b) => b.length - a.length).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      names = { at, re: list.length ? new RegExp(`(?<![\\p{L}\\p{N}])(${list.join('|')})(?![\\p{L}\\p{N}])`, 'gu') : null };
+    }
+    if (!names.re) return [text];
+    return text.split(names.re).map((x, k) => k % 2 ? h('button', { class: 'go', title: 'Ver en el mapa', onclick: () => goTo(names.at.get(x)) }, x) : x);
+  }
+  function goTo({ i, id }) {
+    if (planet !== i) { planet = i; }
+    box = null; if (!wide.matches) open = false;
+    flash = id || null; render(); flash = null;
+  }
+
+  // Símbolos: el movimiento es una flecha gruesa; el apoyo, una línea fina con un «+1» en la punta; mantener, un escudo.
+  const INK = { move: '#fbbf24', support: '#7dd3fc', load: '#f0abfc', far: '#c084fc', back: '#f1edfb' };
+  function arrow(g, a, b, color, w = 4.5, from = 10, faint) {
+    const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, x = b.x - ux * 7, y = b.y - uy * 7, k = w * 2.5, q = s('g', { 'pointer-events': 'none', opacity: faint ? 0.5 : null }, g);
+    [['#000', w + 2.6, 1.6], [color, w, 0]].forEach(([c, t, m]) => {
+      s('line', { x1: a.x + ux * from, y1: a.y + uy * from, x2: x - ux * k * 0.8, y2: y - uy * k * 0.8, stroke: c, 'stroke-width': t }, q);
+      s('polygon', { points: `${x},${y} ${x - ux * k - uy * k * 0.62},${y - uy * k + ux * k * 0.62} ${x - ux * k + uy * k * 0.62},${y - uy * k - ux * k * 0.62}`, fill: c, stroke: c, 'stroke-width': m * 1.6, 'stroke-linejoin': 'round' }, q);
+    });
+  }
+  // Retirada: flecha blanca en zigzag, para que no se confunda con ninguna orden.
+  function flee(g, a, b) {
+    const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, last = Math.max(L * 0.5, L - 24), n = Math.max(3, Math.round(last / 7)), at = (d, o) => ({ x: a.x + ux * d - uy * o, y: a.y + uy * d + ux * o });
+    const pts = [at(0, 0), ...Array.from({ length: n - 1 }, (_, i) => at(last * (i + 1) / n, i % 2 ? 4.5 : -4.5)), at(last, 0)].map(q => `${q.x},${q.y}`).join(' ');
+    [['#000', 5.6], [INK.back, 3]].forEach(([c, w]) => s('polyline', { points: pts, fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linejoin': 'round', 'pointer-events': 'none' }, g));
+    arrow(g, at(last, 0), b, INK.back, 3.4, 0);
+  }
+  // `dots`: convoy; línea de puntos hasta la tropa que se lleva, para que no se confunda con un apoyo
+  function help(g, a, q, z, color, text, bad, nth = 0, dots) {
+    // desde quien ayuda (a) hasta el movimiento q → z, o hasta la unidad q si se mantiene
+    const L = Math.hypot(a.x - q.x, a.y - q.y) || 1, t = 0.5 - 0.17 * nth, hold = q === z, x = hold ? q.x + (a.x - q.x) * 17 / L : q.x + (z.x - q.x) * t, y = hold ? q.y + (a.y - q.y) * 17 / L : q.y + (z.y - q.y) * t;
+    const D = Math.hypot(x - a.x, y - a.y) || 1; a = { x: a.x + (x - a.x) * 10 / D, y: a.y + (y - a.y) * 10 / D };   // sale del borde de la ficha
+    const d = `M${a.x},${a.y} Q${(a.x + x) / 2 - (y - a.y) * 0.14},${(a.y + y) / 2 + (x - a.x) * 0.14} ${x},${y}`, e = s('g', { 'pointer-events': 'none' }, g);
+    [['#000', dots ? 5.4 : 4], [color, dots ? 3.4 : 2.2]].forEach(([c, w]) => s('path', { d, fill: 'none', stroke: c, 'stroke-width': w, ...(dots ? { 'stroke-dasharray': '.1 7', 'stroke-linecap': 'round' } : {}) }, e));
+    if (dots) { s('circle', { cx: x, cy: y, r: 8, fill: color, stroke: '#000', 'stroke-width': 1.6 }, e); mark(s('g', { class: 'tok' }, e), 'A', x, y, 8); return; }
+    s('circle', { cx: x, cy: y, r: 7, fill: '#0e061c', stroke: bad ? '#ff5d5d' : color, 'stroke-width': 1.8 }, e);
+    s('text', { x, y: y + 0.4, 'font-size': 7.6, 'font-weight': 800, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: bad ? '#ff8a94' : '#fff' }, e, bad ? '✕' : text);
+  }
+  function shield(g, a) {
+    s('circle', { cx: a.x, cy: a.y, r: 11.5, fill: 'none', stroke: INK.support, 'stroke-width': 2.6, class: 'tok' }, g);
+    s('path', { d: `M${a.x - 15},${a.y + 3} l5.5,-2 l5.5,2 v4.5 q0,4.5 -5.5,7 q-5.5,-2.5 -5.5,-7 Z`, fill: INK.support, stroke: '#000', 'stroke-width': 1.3, 'stroke-linejoin': 'round', class: 'tok' }, g);
+  }
+  // Las órdenes que ha puesto el jugador, sobre el mapa.
+  function drawDraft(g, p) {
+    const at = Object.fromEntries([...p.nodes, ...(p.extra || [])].map(n => [n.id, n])), list = Object.values(draft).map(l => l.code), seen = {};
+    if (V.phase === 'retreats') { list.forEach(([a, b]) => { if (at[a] && at[b]) flee(g, { x: at[a].x + 14, y: at[a].y - 8 }, at[b]); }); return; }
+    const goes = (a, b) => list.some(c => c[1] === a && c[2] === b && 'mdp'.includes(c[0]));
+    list.filter(c => 'sc'.includes(c[0])).forEach(([k, u, to, t]) => { if (at[u] && at[t] && at[to] && t !== to && !goes(t, to)) arrow(g, at[t], at[to], '#fff', 3.4, 10, true); });
+    list.forEach(([k, u, to, t]) => {
+      const a = at[u], b = at[to], c = at[t]; if (!a) return;
+      if (k === 'h') shield(g, a);
+      else if (k === 'm' && b) arrow(g, a, b, INK.move);
+      else if (k === 'p') { const e = at['>' + to]; if (e) arrow(g, a, e, INK.far); else { s('circle', { cx: a.x, cy: a.y, r: 12, fill: 'none', stroke: INK.far, 'stroke-width': 3, class: 'tok' }, g); } }
+      else if (k === 'd' && b) arrow(g, a, b, INK.load);
+      else if (k === 'e' && c) arrow(g, a, c, INK.load, 3.4);
+      else if (k === 'r' && c) { arrow(g, c, a, INK.load, 3.4); }
+    });
+    list.filter(c => 'sc'.includes(c[0])).forEach(([k, u, to, t]) => { if (!at[u] || !at[t] || !at[to]) return; const id = t + '>' + to; seen[id] = (seen[id] || 0) + 1; help(g, at[u], at[t], at[to], k === 's' ? INK.support : INK.load, '+1', false, seen[id] - 1, k === 'c'); });
+  }
+
+  // Pieza del dibujo de un planeta; las que llevan otras dentro son degradados.
+  function piece(i, parent) { const e = s(i.tag, plain && i.p ? { ...i.attrs, fill: i.p } : i.attrs, parent, i.text); (i.kids || []).forEach(k => piece(k, e)); return e; }
+  function drawMap() {
+    svg.textContent = '';
+    const tabs = $('tabs'); tabs.textContent = '';
+    const p = V.planets[planet], P = turn == null ? null : V.past[turn], then = P && P.v.includes(planet);
+    if (!p) { tabs.append(h('b', {}, V.landing ? 'Tu planeta todavía no está sorteado.' : 'No te quedan unidades.')); return; }
+    if (V.planets.length > 1) V.planets.forEach((q, i) => tabs.append(h('button', { class: i === planet ? 'on' : null, onclick: () => { planet = i; box = null; render(); } }, icon(q.icon), q.name + (q.gone ? ` · visto en ${when(q.gone)}` : ''))));
+    else tabs.append(h('b', {}, icon(p.icon), p.name));
+    const cur = tabs.querySelector('.on'); if (cur) tabs.scrollLeft = cur.offsetLeft - tabs.clientWidth / 2 + cur.offsetWidth / 2;
+
+    const g = s('g', {}, svg);
+    { const d = s('pattern', { id: 'stripes', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, s('defs', {}, g)); s('rect', { width: 2.4, height: 7, fill: '#0b0614' }, d); }
+    // en un ciclo anterior, las casillas como estaban entonces
+    const nodes = !P ? p.nodes : p.nodes.map(n => { const o = { id: n.id, type: n.type, name: n.name, x: n.x, y: n.y, d: n.d, tr: n.tr, wreck: n.wreck && n.wreck[0] < P.c ? n.wreck : null };
+      if (then) { if (n.sc || n.ruin) { if (P.r.includes(n.id)) o.ruin = 1; else o.sc = 1; } if (o.sc && P.o[n.id] != null) o.owner = P.o[n.id]; if (P.u[n.id]) o.unit = P.u[n.id]; if (P.q && P.q[0] === n.id) o.odd = P.q[1]; }
+      return o; });
+    if (p.art) { const a = s('g', { transform: `translate(${p.art.x},${p.art.y})`, 'pointer-events': 'none' }, g); p.art.items.forEach(i => { if (i.only !== (plain ? 1 : 2)) piece(i, a); }); if (p.art.under && !plain) p.art.shade.forEach(i => piece(i, a)); }
+    // de abajo arriba: casillas, luz y sombra del planeta, y colores de las facciones
+    const cells = s('g', {}, g), lit = s('g', p.art ? { transform: `translate(${p.art.x},${p.art.y})`, 'pointer-events': 'none' } : {}, g), owned = s('g', {}, g);
+    if (p.art && p.art.over && !plain) p.art.over.forEach(i => piece(i, lit));
+    if (p.art && p.art.shade && !p.art.under && !plain) p.art.shade.forEach(i => piece(i, lit));
+    const targets = new Map(options().filter(o => o.node && trail.length).map(o => [o.node, o]));
+    const top = s('g', {}, svg), chosen = V.landing && !P ? picks() : [], spots = V.landing && !P ? V.landing.options.map(o => o.node) : [];
+    nodes.forEach(n => {
+      const cls = 'prov' + (targets.has(n.id) || spots.includes(n.id) ? ' target' : '') + (chosen.includes(n.id) ? ' sel' : '') + (sel && sel.id === n.id ? ' sel' : '');
+      const at = { class: cls, fill: n.type === 'land' ? (n.ruin ? '#3a3038' : n.sc ? (plain ? PAPER.sc : p.scLand) : plain ? PAPER.land : p.land) : n.type === 'orbit' ? '#9ca3af' : '#6b7280', stroke: n.type === 'land' ? (plain ? PAPER.edge : p.edge) : n.type === 'orbit' ? '#3e4145' : '#2b2e33' };
+      const e = n.d ? s('path', { ...at, d: n.d, transform: n.tr }, cells) : s('polygon', { ...at, points: hex(n.x, n.y, n.type === 'orbit' ? 19 : 21, n.type !== 'orbit') }, cells);
+      s('title', {}, e, n.name + (n.wreck ? '. ' + n.wreck[1] : '') + (n.odd ? '. ' + n.odd : ''));
+      if (n.wreck) s('path', { d: 'M-36,-28 L-17,-19 L-7,-29 L-10,-6 L-16,4 L-25,2 Z M-1,-35 L14,-18 L33,-28 L22,5 L8,2 L3,-12 Z M-10,10 L10,7 L4,20 L0,42 Z', transform: `translate(${n.x - 15},${n.y - 9}) rotate(-14) scale(.38)`, fill: '#3a2a34', stroke: '#e0a3a9', 'stroke-width': 4, 'stroke-linejoin': 'round', class: 'tok' }, top);
+      e.addEventListener('click', () => { if (!drag.moved) tap(n.id); });
+      if (n.owner != null) {
+        // centro conquistado: color del dueño y borde por dentro
+        const id = 'c-' + n.id.replace(/[^\w-]/g, '_'), c = s('clipPath', { id }, owned);
+        s('path', { d: n.d, transform: n.tr }, c);
+        s('path', { d: n.d, transform: n.tr, fill: col(n.owner), 'fill-opacity': 0.62, 'clip-path': `url(#${id})`, 'pointer-events': 'none' }, owned);
+        s('path', { d: n.d, transform: n.tr, fill: 'url(#stripes)', 'fill-opacity': 0.3, stroke: '#0b0614', 'stroke-width': 12, 'stroke-linejoin': 'round', 'clip-path': `url(#${id})`, 'pointer-events': 'none' }, owned);
+        s('path', { d: n.d, transform: n.tr, fill: 'none', stroke: col(n.owner), 'stroke-width': 8.5, 'stroke-linejoin': 'round', 'clip-path': `url(#${id})`, 'pointer-events': 'none' }, owned);
+      }
+      if (chosen.includes(n.id)) {
+        const t = s('g', { class: 'tok' }, top);
+        s('circle', { cx: n.x, cy: n.y, r: 9.5, fill: col(0), stroke: '#fff', 'stroke-width': 1.6 }, t);
+        s('text', { x: n.x, y: n.y, 'font-size': 11 }, t, chosen.indexOf(n.id) + 1);
+      } else if (n.sc && !n.unit) s('text', { x: n.x, y: n.y, class: 'tok', 'font-size': 17, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#fff', stroke: '#000', 'stroke-width': 2, 'paint-order': 'stroke' }, top, '★');
+      if (n.type === 'land') s('text', { x: n.x, y: n.y + 15, class: 'name' }, top, n.name);
+      if (n.ruin && !n.unit) s('path', { d: `M${n.x - 6},${n.y - 6} l12,12 m0,-12 l-12,12`, stroke: '#ff5d5d', 'stroke-width': 3, 'stroke-linecap': 'round', class: 'tok' }, top);
+      const token = (u, x, y, r) => {
+        const t = s('g', { class: 'tok' }, top);
+        if (u.foe) {
+          s('path', { d: 'M-11,-9 L-5,-6 L0,-12 L5,-6 L11,-9 L7,3 L3,2 L0,13 L-3,2 L-7,3 Z', transform: `translate(${x},${y})`, fill: '#14040a', stroke: u.hurt ? '#9aa0ad' : '#ff2d3d', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, t);
+          s('circle', { cx: x, cy: y - 3, r: 2.4, fill: '#ff2d3d' }, t);
+          if (u.power) { s('circle', { cx: x + 11, cy: y + 9, r: 7.5, fill: '#ff2d3d', stroke: '#000', 'stroke-width': 1.2 }, t); s('text', { x: x + 11, y: y + 9.4, style: 'font-size:12px;stroke:none' }, t, u.power); }
+          const to = u.to && p.nodes.find(q => q.id === u.to);
+          if (to) arrow(top, { x, y }, to, '#ff2d3d', 3, 13);
+          return t;
+        }
+        if (u.gold) s('polygon', { points: Array.from({ length: 6 }, (_, i) => `${x + r * 1.55 * Math.cos(Math.PI / 3 * i)},${y + r * 1.55 * Math.sin(Math.PI / 3 * i)}`).join(' '), fill: '#fbbf24', stroke: '#000', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }, t);
+        s('circle', { cx: x, cy: y, r, fill: col(u.owner), stroke: '#000', 'stroke-width': 1.4 }, t);
+        mark(t, u.type, x, y, r);
+        if (u.cargo != null) { s('circle', { cx: x + 8, cy: y - 8, r: 5, fill: col(u.cargo), stroke: '#000' }, t); mark(t, 'A', x + 8, y - 8, 5.2); }
+        return t;
+      };
+      if (n.odd) s('path', { d: 'M-11,-9 L-5,-6 L0,-12 L5,-6 L11,-9 L7,3 L3,2 L0,13 L-3,2 L-7,3 Z', transform: `translate(${n.x},${n.y})`, fill: '#0b0614', stroke: '#e5e7eb', 'stroke-width': 1.8, 'stroke-linejoin': 'round', class: 'tok' }, top);
+      if (n.unit) token(n.unit, n.x, n.y, 8.5);
+      if (turn == null && waits(n.id)) { const r = n.out ? { x: n.x + 21, y: n.y - 15 } : { x: n.x - 8.5, y: n.y - 8.5 }, t = s('g', { class: 'tok wait' }, top); s('circle', { cx: r.x, cy: r.y, r: 5.4, fill: '#fbbf24', stroke: '#000', 'stroke-width': 1.3 }, t); s('path', { d: `M${r.x},${r.y - 3} v3.2 M${r.x},${r.y + 2.5} v.1`, stroke: '#000', 'stroke-width': 1.9, 'stroke-linecap': 'round' }, t); }
+      if (n.out) { token(n.out, n.x + 14, n.y - 8, 7.5); s('circle', { cx: n.x + 14, cy: n.y - 8, r: 10, fill: 'none', stroke: '#ff5d5d', 'stroke-width': 2, 'stroke-dasharray': '4 2', class: 'tok' }, top); }
+    });
+    const kin = trail[1] && nodes.find(n => n.id === trail[1].node); if (kin) s('circle', { cx: kin.x, cy: kin.y, r: 13, fill: 'none', stroke: '#fff', 'stroke-width': 3, 'pointer-events': 'none' }, top);
+    (p.extra || []).forEach(x => {
+      const e = s('circle', { cx: x.x, cy: x.y, r: x.r, class: 'extra' + (targets.has(x.id) ? ' target' : '') }, top); s('title', {}, e, x.tip);
+      e.addEventListener('click', () => { if (!drag.moved) tap(x.id); });
+      if (x.name) { // los de arriba, con el nombre encima; los de abajo, debajo; y cada uno hacia su lado
+        const all = p.extra, cx = all.reduce((t, q) => t + q.x, 0) / all.length, cy = all.reduce((t, q) => t + q.y, 0) / all.length, side = Math.abs(x.x - cx) < 4 ? 0 : x.x < cx ? -1 : 1;
+        s('text', { x: x.x - side * 9, y: x.y < cy ? x.y - x.r - 4 : x.y + x.r + 10, class: 'name', style: `text-anchor:${side < 0 ? 'end' : side ? 'start' : 'middle'}` }, top, x.name);
+      }
+    });
+    if (!P && !V.build && !V.landing) drawDraft(top, p);
+    if (flash) { const f = nodes.find(n => n.id === flash); if (f) s('circle', { cx: f.x, cy: f.y, r: 20, class: 'flash' }, top); }
+    if (then) {
+      const at = Object.fromEntries(nodes.map(n => [n.id, n])), here = a => a.every(x => at[x]), nth = {};
+      P.m.filter(m => here(m.slice(0, 2))).forEach(m => arrow(top, at[m[0]], at[m[1]], m[2] ? '#4ade80' : '#ff5d5d'));
+      // llegadas y salidas por las puertas: la flecha sale del grupo entero cuando no se sabe por cuál
+      const doors = p.extra || [], mid = doors.length ? { x: doors.reduce((t, d) => t + d.x, 0) / doors.length, y: doors.reduce((t, d) => t + d.y, 0) / doors.length } : null;
+      (P.j || []).filter(x => at[x[0]] && mid).forEach(([n, into, who, door]) => {
+        const d = doors.find(q => q.id === door) || mid, c = at[n], [a, b] = into ? [d, c] : [c, d];
+        arrow(top, a, b, INK.far, 3.4, into ? 0 : 10);
+        const f = into ? d : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, t = s('g', { class: 'tok' }, top); s('circle', { cx: f.x, cy: f.y, r: 7, fill: who < 0 ? '#14040a' : col(who), stroke: who < 0 ? '#ff2d3d' : '#000', 'stroke-width': 1.4 }, t);
+        if (who < 0) s('circle', { cx: f.x, cy: f.y, r: 2.4, fill: '#ff2d3d' }, t); else mark(t, 'F', f.x, f.y, 7);
+      });
+      P.t.filter(here).forEach(([a, b]) => flee(top, at[a], at[b]));
+      P.s.filter(x => here(x.slice(0, 3))).forEach(([u, t, to, ok]) => { const k = t + '>' + to; nth[k] = (nth[k] || 0) + 1; help(top, at[u], at[t], at[to], at[u].unit ? col(at[u].unit.owner) : '#fff', '+1', !ok, nth[k] - 1); });
+      P.x.filter(x => at[x]).forEach(x => s('circle', { cx: at[x].x, cy: at[x].y, r: 12, fill: 'none', stroke: '#ff5d5d', 'stroke-width': 2, 'stroke-dasharray': '4 2', class: 'tok' }, top));
+    }
+    // lo que viene después: la cadena de cada nave enemiga, más suave cuanto más lejos
+    if (turn == null && p.path) {
+      const at = Object.fromEntries(p.nodes.map(n => [n.id, n])), doors = p.extra || [], mid = doors.length ? { x: doors.reduce((t, d) => t + d.x, 0) / doors.length, y: doors.reduce((t, d) => t + d.y, 0) / doors.length } : null;
+      p.path.forEach(([a, b, k]) => { const x = a ? at[a] : mid, y = b ? at[b] : mid; if (x && y) arrow(top, x, y, '#ff2d3d', k === 1 ? 3 : 2.2, a ? 13 : 0, k > 1); });
+    }
+    // encuadre: las casillas y las puertas, no todo el dibujo (hay dibujos enormes con pocas casillas)
+    if (!box) { const t = s('g', {}, svg); svg.querySelectorAll('.prov, .extra').forEach(e => t.append(e.cloneNode())); const b = t.getBBox(), m = 24; t.remove(); if (b.width) box = { x: b.x - m, y: b.y - m, w: b.width + 2 * m, h: b.height + 2 * m }; if (box) full = box.w; }
+    applyBox();
+  }
+  $('tint').onclick = () => { plain = !plain; try { localStorage.setItem('ct_mapa_beis', plain ? '1' : '0'); } catch (e) { /* nada */ } showTint(); drawMap(); };
+  showTint();
+  $('mode').onclick = () => { icons = !icons; try { localStorage.setItem('ct_iconos', icons ? '1' : '0'); } catch (e) { /* nada */ } showMode(); drawMap(); };
+  showMode();
+  const applyBox = () => { if (box) svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`); };
+
+  function tap(id) {
+    if (turn != null) return;
+    if (V.landing) { if (V.landing.options.some(o => o.node === id)) togglePick(id); return; }
+    const o = trail.length && options().find(x => x.node === id);
+    if (o) { choose(o); return; }
+    if (trail[1] && trail[1].node === id) return;   // ya está elegida como unidad apoyada
+    const u = V.units.find(x => x.id === id);
+    if (u) { pick(u); return; }
+    const x = ((V.planets[planet] || {}).extra || []).find(q => q.id === id);
+    if (x && !sel) { note = x.tip; render(); return; }
+    if (sel) { sel = null; trail = []; render(); }
+  }
+  // Unidades que esperan orden, y salto a la siguiente (botón o tecla N).
+  const needs = () => (V.landing || V.build ? [] : V.units.filter(u => !draft[u.id])), waits = id => !V.landing && !V.build && !draft[id] && V.units.some(u => u.id === id);
+  let lastPick = null;
+  function nextUnit() {
+    const all = V.units, k = all.findIndex(u => u.id === lastPick), u = [...all.slice(k + 1), ...all.slice(0, k + 1)].find(x => !draft[x.id]);
+    if (u) { pick(u); centre(u.id); }
+  }
+  // con el mapa ampliado, lleva la unidad al centro
+  function centre(id) { const n = V.planets.flatMap(p => p.nodes).find(x => x.id === id); if (n && box) { box.x = n.x - box.w / 2; box.y = n.y - box.h / 2; if (zoomed()) applyBox(); else { box = null; drawMap(); } } }
+  const left = () => { const n = needs().length; return n ? `${n === 1 ? 'falta' : 'faltan'} ${n}` : 'todas con orden'; };
+  window.addEventListener('keydown', e => { if (V && e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !$('hello').open && !(e.target.matches && e.target.matches('input, textarea, select'))) { e.preventDefault(); nextUnit(); } });
+  function pick(u) {
+    lastPick = u.id; turn = null; sel = u; trail = []; tab = 'ordenes'; open = false; note = '';
+    const first = u.menu.find(m => m.opts); if (first) trail = [first];
+    showList();
+    const i = V.planets.findIndex(p => p.nodes.some(n => n.id === u.id)); if (i >= 0 && i !== planet) { planet = i; box = null; }
+    render();
+  }
+  // si alguna opción no está en el mapa, se despliega la lista para poder elegirla
+  function showList() { if (options().some(o => !o.node)) open = true; }
+  function choose(o) {
+    note = '';
+    if (o.opts) { trail.push(o); showList(); render(); return; }
+    draft[sel.id] = o; note = '✓ ' + o.text; open = false; sel = null; trail = []; save(); render();
+  }
+
+  // arrastrar con un dedo, ampliar con dos o con la rueda
+  const drag = { moved: false }, fingers = new Map();
+  const scale = () => { const m = svg.getScreenCTM(); return m ? 1 / m.a : 1; };
+  function zoom(f, cx, cy) {
+    if (!box) return;
+    const p = new DOMPoint(cx, cy).matrixTransform(svg.getScreenCTM().inverse());
+    box = { x: p.x - (p.x - box.x) * f, y: p.y - (p.y - box.y) * f, w: box.w * f, h: box.h * f }; applyBox();
+  }
+  svg.addEventListener('pointerdown', e => { if (!fingers.size) { drag.moved = false; drag.d = 0; } fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+  window.addEventListener('pointermove', e => {
+    const f = fingers.get(e.pointerId); if (!f || !box) return;
+    const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    if (fingers.size === 1) {
+      const dx = e.clientX - f.x, dy = e.clientY - f.y; drag.d += Math.abs(dx) + Math.abs(dy);
+      if (drag.d > 8) drag.moved = true;
+      if (drag.moved) { const k = scale(); box.x -= dx * k; box.y -= dy * k; applyBox(); }
+      f.x = e.clientX; f.y = e.clientY;
+    } else {
+      const before = gap(); f.x = e.clientX; f.y = e.clientY; drag.moved = true;
+      const after = gap(), [a, b] = [...fingers.values()];
+      if (before > 0 && after > 0) zoom(before / after, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    }
+  });
+  ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, e => fingers.delete(e.pointerId)));
+  svg.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+
+  // ------------------------------------------------------------- panel
+  function message() {
+    const list = Object.values(draft), title = PHASES[V.phase];
+    const bin = new TextEncoder().encode(JSON.stringify({ v: 1, c: V.cycle, f: V.me.id, p: V.phase, o: list.map(l => l.code) }));
+    return [`🚀 ${title} · ${V.me.name} · ${When(V.cycle)}`, ...list.map(l => '• ' + l.text), '#ORD:' + btoa(String.fromCharCode(...bin)).replace(/=+$/, '')].join('\n');
+  }
+  function sendBox() {
+    const n = Object.keys(draft).length, none = !n || (V.landing && n < wanted()), done = h('span', { class: 'muted', role: 'status' });
+    return [h('h2', { id: 'send' }, 'Enviar'), h('div', { class: 'wrap' },
+      h('button', { class: 'primary', disabled: none ? '' : null, onclick: () => window.open('https://wa.me/?text=' + encodeURIComponent(message()), '_blank', 'noopener') }, 'Enviar por WhatsApp'),
+      h('button', { id: 'copy', disabled: none ? '' : null, onclick: async () => {
+        try { await navigator.clipboard.writeText(message()); done.textContent = 'Copiado.'; }
+        catch (e) { const t = h('textarea', { rows: 6, style: 'width:100%' }); t.value = message(); done.replaceWith(t); t.select(); }
+      } }, 'Copiar mensaje')), h('p', { class: 'muted' }, 'Mándaselo solo al DJ. Si cambias algo, envía otro: vale el último.'), done];
+  }
+  const NAV = {
+    ordenes: ['Órdenes', 'M4 12h13M12 6l6 6-6 6'], economia: ['Economía', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M15 9c-1-1.6-6-1.8-6 .7c0 2.6 6 1.6 6 4.4c0 2.4-5 2.4-6 .6M12 6.5v11'],
+    noticias: ['Noticias', 'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4'], tabla: ['Clasificación', 'M5 20v-7M12 20V4M19 20v-11'], historial: ['Historial', 'M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2']
+  };
+  function setTab(t) {
+    if (t === tab && !wide.matches) open = !open; else open = t !== 'historial';   // el historial se abre plegado, para ver el mapa entero
+    if (t !== tab) { sel = null; trail = []; note = ''; turn = t === 'historial' && (V.past || []).length ? V.past.length - 1 : null; }
+    tab = t; if (t === 'noticias') news = false;
+    render(); $('side').scrollTop = 0;
+  }
+  const signed = n => (n < 0 ? '−' : '+') + Math.abs(n), money = n => h('span', { class: n < 0 ? 'minus' : 'plus' }, signed(n));
+
+  function ordersPanel() {
+    const me = V.me, out = [];
+    if (sel) {
+      const list = options();
+      out.push(h('h2', {}, trail.length > 1 ? `${trail[0].label}: ${trail[1].label}` : trail.length ? trail[0].label : sel.label), h('div', { class: 'wrap' }, trail.length ? list.map(o => h('button', { onclick: () => choose(o) }, icon(o.icon), o.label)) : null));
+    } else if (V.landing) {
+      const list = picks(), left = wanted() - list.length;
+      out.push(h('h2', {}, 'Elige dónde aterrizar'));
+      if (!V.landing.options.length) out.push(h('p', { class: 'muted' }, me.units ? 'Ya estás en tu planeta.' : 'Espera a que el DJ te asigne planeta.'));
+      else {
+        out.push(h('p', {}, `Marca ${wanted()} territorios por orden de preferencia, en el mapa o aquí. Vuelve a tocar uno para quitarlo.`),
+          h('p', { class: 'muted' }, 'Si alguien más va a tu primera opción, rebotáis y pasas a la segunda, y luego a la tercera. Si no queda ninguna, te toca uno de los que estén libres.'));
+        V.landing.options.forEach(o => { const i = list.indexOf(o.node);
+          out.push(h('button', { class: 'unit' + (i >= 0 ? ' on' : ''), 'aria-pressed': i >= 0, disabled: i < 0 && !left ? '' : null, onclick: () => togglePick(o.node) }, (i >= 0 ? `${i + 1}.ª · ` : '') + o.label)); });
+        if (left) out.push(h('p', { class: 'muted', role: 'status' }, left === 1 ? 'Te falta 1 por elegir.' : `Te faltan ${left} por elegir.`));
+        out.push(...sendBox());
+      }
+    } else if (V.build) {
+      const b = V.build, n = Object.keys(draft).length;
+      out.push(h('h2', {}, 'Construcción'), h('p', { class: 'muted' }, b.debt ? `Tienes que disolver ${b.max} unidad(es).` : b.max && b.options.length ? `Puedes construir hasta ${b.max}${b.cost ? ` (cada una cuesta ${b.cost} créditos)` : ''}.` : 'Ahora no puedes construir.'));
+      if (b.max) b.options.forEach(o => { const on = !!draft[key(o)];
+        out.push(h('button', { class: 'unit' + (on ? ' on' : ''), 'aria-pressed': on, disabled: !on && n >= b.max && !Object.values(draft).some(l => l.code[1] === o.code[1]) ? '' : null, onclick: () => { if (on) delete draft[key(o)]; else { Object.keys(draft).forEach(k => { if (draft[k].code[1] === o.code[1]) delete draft[k]; }); draft[key(o)] = o; } save(); render(); } }, (on ? '✓ ' : '') + o.text)); });
+      out.push(...sendBox());
+    } else {
+      out.push(h('h2', {}, V.phase === 'retreats' ? 'Unidades que se retiran' : 'Tus unidades'));
+      if (!V.units.length) out.push(h('p', { class: 'muted' }, V.phase === 'retreats' ? 'No tienes que retirar nada.' : 'Todavía no tienes unidades.'));
+      if (V.units.length) out.push(h('p', { class: 'muted', role: 'status' }, needs().length ? `${left()[0].toUpperCase() + left().slice(1)} por ordenar. Las que ya tienen orden están debajo.` : 'Todas tienen orden.'));
+      [...needs(), ...V.units.filter(u => draft[u.id])].forEach(u => { const l = draft[u.id];
+        out.push(h('button', { class: 'unit' + (l ? ' done' : ' todo'), onclick: () => pick(u) }, (l ? '✓ ' : '') + u.label, h('small', {}, l ? l.text : V.phase === 'retreats' ? 'Sin orden (se disuelve)' : 'Sin orden (mantiene)'))); });
+      if (V.units.length) out.push(...sendBox());
+    }
+    return out;
+  }
+  function economyPanel() {
+    const e = V.econ, me = V.me; if (!e) return [h('p', { class: 'muted' }, 'La economía empieza cuando hayáis aterrizado.')];
+    return [h('h2', {}, e.title), h('div', { class: 'big' }, e.big), h('h2', {}, e.sub),
+      h('table', { class: 'econ' }, h('tbody', {}, e.rows.map(([t, n]) => h('tr', {}, h('td', {}, linked(t)), h('td', {}, money(n)))), h('tr', {}, h('td', {}, e.total), h('td', {}, money(me.income))))),
+      e.notes.map(t => h('p', { class: 'muted' }, t)), h('h2', {}, 'Tus centros'), e.own.length ? e.own.map(([p, list]) => h('p', {}, h('b', {}, linked(p)), ': ', list.flatMap((x, i) => [i ? ', ' : '', ...linked(x)]))) : h('p', { class: 'muted' }, 'Ninguno.')];
+  }
+  function newsPanel() {
+    const out = [];
+    if (V.alert) out.push(h('div', { class: 'alert', role: 'status' }, h('h2', {}, V.alert.title), h('ul', {}, V.alert.lines.map(x => h('li', {}, linked(x)))), h('p', { class: 'muted' }, V.alert.help)));
+    out.push(h('h2', {}, 'Qué ha pasado'), V.events.length ? h('ul', {}, V.events.map(e => h('li', {}, linked(e)))) : h('p', { class: 'muted' }, (V.words || {}).quiet || 'Nada nuevo.'));
+    return out;
+  }
+  function tablePanel() {
+    const out = [], r = V.ranking, place = f => 1 + r.filter(x => x.centres > f.centres).length;   // los empatados comparten puesto
+    if (r) out.push(h('h2', {}, 'Clasificación'), h('table', { class: 'rank' }, h('thead', {}, h('tr', {}, h('th', {}, 'N.º'), h('th', {}, 'Facción'), h('th', {}, 'Centros'))),
+      h('tbody', {}, r.map(f => h('tr', { class: f.me ? 'me' : null }, h('td', {}, String(place(f))), h('td', {}, h('span', { class: 'dot', style: 'background:' + f.color }), f.name), h('td', {}, String(f.centres)))))));
+    out.push(h('h2', {}, 'Facciones a la vista'), h('div', {}, V.factions.map(f => h('div', {}, h('span', { class: 'dot', style: 'background:' + f.color }), f.name))));
+    return out;
+  }
+  function pastPanel() {
+    if (turn == null) return [h('p', { class: 'muted' }, (V.past || []).length ? 'Pulsa ◀ para ver el turno anterior.' : 'Todavía no hay turnos anteriores.')];
+    const P = V.past[turn]; if (!P.v.includes(planet)) return [h('p', {}, `En el ${when(P.c)}, ${(V.words || {}).away || 'no tenías unidades aquí: '}`, P.v.flatMap((i, k) => [k ? ', ' : '', ...linked(V.planets[i].name)]), '.')];
+    return [h('ul', {}, h('li', {}, 'Flecha verde: el movimiento salió bien.'), h('li', {}, 'Flecha roja: rebotó.'), h('li', {}, 'Línea fina con +1: un apoyo, del color de quien apoya. Con ✕, se lo cortaron.'), (V.planets[planet].extra || []).length ? h('li', {}, (V.words || {}).trip) : null, h('li', {}, 'Círculo rojo: la unidad fue expulsada. Flecha rosa: adónde se retiró.'))];
+  }
+
+  // Barra de acciones: lo justo para dar una orden sin tapar el mapa.
+  const nextButton = () => needs().some(u => u !== sel) ? h('button', { class: 'next', title: 'Siguiente unidad sin orden (tecla N)', onclick: nextUnit }, 'Siguiente ▸', h('kbd', { 'aria-hidden': 'true' }, ' N')) : null;
+  function actBar() {
+    const out = [], x = (label, name, fn) => h('button', { 'aria-label': name, onclick: fn }, label);
+    if (tab === 'historial') {
+      const n = (V.past || []).length; if (!n) return out;
+      return [h('div', { class: 'line' }, wide.matches || turn == null ? null : h('button', { class: 'ask', 'aria-label': 'Qué significan los dibujos', 'aria-expanded': String(open), onclick: () => { open = !open; render(); } }, '?'), h('span', { class: 'muted' }, turn == null ? 'Cómo está ahora' : V.past[turn].v.includes(planet) ? 'Así se movió' : 'Aquí no tenías unidades'), x('◀', 'Turno anterior', () => goTurn((turn == null ? n : turn) - 1)), h('output', {}, turn == null ? 'Ahora' : When(V.past[turn].c)), x('▶', 'Turno siguiente', () => goTurn(turn + 1)))].map(e => { const b = [...e.querySelectorAll('button')].slice(-2); b[0].disabled = turn === 0; b[1].disabled = turn == null; return e; });
+    }
+    if (tab !== 'ordenes') return out;
+    if (sel) {
+      const cur = trail[trail.length - 1], onMap = options().some(o => o.node);
+      out.push(h('div', { class: 'line' }, h('b', {}, sel.label), trail.length && !wide.matches ? h('button', { 'aria-expanded': String(open), onclick: () => { open = !open; render(); } }, open ? 'Lista ▾' : 'Lista ▴') : null, nextButton(), x('✕', 'Cerrar', () => { sel = null; trail = []; open = false; render(); })),
+        h('div', { class: 'quick' }, sel.menu.map(m => h('button', { class: trail[0] === m ? 'on' : null, 'aria-pressed': trail[0] === m, onclick: () => { trail = []; open = false; choose(m); } }, m.label))),
+        h('p', { class: 'muted' }, trail.length > 1 ? `${trail[0].label} a ${trail[1].label}: toca adónde va${options().some(o => o.node === trail[1].node) ? ', o la misma unidad para que se mantenga' : ''}.`
+          : cur && cur.help ? cur.help : cur && onMap && cur.opts.some(o => o.opts) ? 'Toca en el mapa la unidad.' : onMap ? 'Toca un destino en el mapa.' : trail.length ? 'Elige en la lista.' : 'Elige una orden.'));
+      return out;
+    }
+    const n = Object.keys(draft).length, total = V.landing ? wanted() : V.build ? V.build.max : V.units.length;
+    if (!total) return note ? [h('p', { class: 'muted', style: 'margin:0', role: 'status' }, note)] : out;
+    out.push(h('div', { class: 'line' }, h('span', { class: 'muted', role: 'status' }, V.landing || V.build ? note || `${n} de ${total} elegidas.` : note ? `${note} · ${left()}` : `${left()[0].toUpperCase() + left().slice(1)}${needs().length ? ' por ordenar' : ''}.`), nextButton(), n ? h('button', { class: 'primary', onclick: () => { open = true; render(); const t = $('send'); if (t) t.scrollIntoView({ block: 'nearest' }); } }, 'Enviar…') : null));
+    return out;
+  }
+
+  // La hoja de reglas es la misma para todos; lo que esta facción ya ha aprendido se le deja aquí para que lo añada.
+  function leaveSheet() { try { if (V.sheet) localStorage.setItem('ct_reglas', JSON.stringify(V.sheet)); else localStorage.removeItem('ct_reglas'); } catch (e) { /* sin almacenamiento */ } }
+  function render() {
+    const me = V.me, phase = PHASES[V.phase], side = $('side');
+    $('top').replaceChildren(h('span', { class: 'who' }, h('span', { class: 'dot', style: 'background:' + V.factions[0].color }), me.name),
+      h('span', { class: 'muted' }, `${When(V.cycle)} · ${phase}`), h('span', { class: 'muted' }, me.purse), h('a', { class: 'muted', href: 'reglas.html', target: '_blank', rel: 'noopener', onclick: leaveSheet }, 'Reglas'));
+    $('nav').replaceChildren(...Object.entries(NAV).map(([t, [label, d]]) => {
+      const g = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); s('path', { d }, g);
+      return h('button', { role: 'tab', 'data-tab': t, class: t === 'noticias' && news ? 'new' : null, 'aria-selected': t === tab, 'aria-expanded': t === tab && (open || wide.matches), onclick: () => setTab(t) }, g, label);
+    }));
+    $('act').replaceChildren(...actBar());
+    side.hidden = !open && !wide.matches;
+    const out = { ordenes: ordersPanel, economia: economyPanel, noticias: newsPanel, tabla: tablePanel, historial: pastPanel }[tab]().flat();
+    side.replaceChildren(...out);
+    drawMap();
+    const old = turn == null && V.planets[planet] && V.planets[planet].gone;
+    $('old').hidden = !old; $('old').textContent = old ? `${V.words.left} ${when(old)}. ${V.words.now}` : '';
+  }
+  wide.addEventListener('change', () => { if (V) render(); });
+  const goTurn = i => { sel = null; trail = []; turn = i >= V.past.length ? null : Math.max(0, i); render(); };
+
+  $('file').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const v = JSON.parse(await f.text()); if (!v.me || !v.planets) throw new Error(); show(v, false); } catch (err) { say('Ese archivo no es una vista de jugador.'); }
+  };
+  window.CTJugador = { show, say };
+  window.addEventListener('hashchange', boot);
+  if (location.hash === '#ver') say('Cargando…'); else boot();
+})();
+</script>
+</body>
+</html>
