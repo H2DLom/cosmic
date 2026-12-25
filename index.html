@@ -70,7 +70,7 @@
   .name { font-size: 8.5px; font-weight: 700; text-anchor: middle; fill: #fff; stroke: #000; stroke-width: 2.5px; paint-order: stroke; pointer-events: none; }
   #tint { position: absolute; left: 80px; bottom: 10px; z-index: 2; min-width: 44px; min-height: 40px; padding: 6px; display: grid; place-items: center; opacity: .85; }
   #mode { position: absolute; left: 10px; bottom: 10px; z-index: 2; min-width: 62px; min-height: 40px; padding: 6px; display: grid; place-items: center; opacity: .85; }
-  .tok { pointer-events: none; } .tok text { font-weight: 800; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: #000; fill: #fff; stroke-width: 1.6px; }
+  .crew { cursor: pointer; } .tok { pointer-events: none; } .tok text { font-weight: 800; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: #000; fill: #fff; stroke-width: 1.6px; }
   @media (max-width: 760px) {
     body { grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr); grid-template-areas: "top" "map" "act" "side" "nav"; }
     aside { border-left: 0; border-top: 1px solid var(--line); max-height: 46dvh; }
@@ -107,7 +107,7 @@
 <script>
 (() => {
   // versión: nombre de color CSS y su número (igual que en version.js)
-  const VERSION = { num: 76, name: 'LightSalmon' };
+  const VERSION = { num: 77, name: 'LightSeaGreen' };
   { const v = document.getElementById('ver'); v.style.setProperty('--ver', VERSION.name.toLowerCase()); v.setAttribute('aria-label', `Versión ${VERSION.num}, ${VERSION.name}`); v.lastChild.textContent = `v${VERSION.num} · ${VERSION.name}`;
     const [r, g, b] = getComputedStyle(v.firstChild).backgroundColor.match(/\d+/g).map(Number);
     if (0.299 * r + 0.587 * g + 0.114 * b < 110) v.style.background = '#ece8f8'; }
@@ -393,7 +393,15 @@
       if (turn == null && waits(n.id)) { const r = n.out ? { x: n.x + 21, y: n.y - 15 } : { x: n.x - 8.5, y: n.y - 8.5 }, t = s('g', { class: 'tok wait' }, top); s('circle', { cx: r.x, cy: r.y, r: 5.4, fill: '#fbbf24', stroke: '#000', 'stroke-width': 1.3 }, t); s('path', { d: `M${r.x},${r.y - 3} v3.2 M${r.x},${r.y + 2.5} v.1`, stroke: '#000', 'stroke-width': 1.9, 'stroke-linecap': 'round' }, t); }
       if (n.out) { token(n.out, n.x + 14, n.y - 8, 7.5); s('circle', { cx: n.x + 14, cy: n.y - 8, r: 10, fill: 'none', stroke: '#ff5d5d', 'stroke-width': 2, 'stroke-dasharray': '4 2', class: 'tok' }, top); }
     });
-    const kin = trail[1] && nodes.find(n => n.id === trail[1].node); if (kin) s('circle', { cx: kin.x, cy: kin.y, r: 13, fill: 'none', stroke: '#fff', 'stroke-width': 3, 'pointer-events': 'none' }, top);
+    // al apoyar, la tropa que va a bordo tiene su ficha, encima de la flota, y se puede tocar
+    nodes.forEach(n => {
+      const on = !!trail[1] && trail[1].aboard && trail[1].node === n.id; if (turn != null || !n.unit || n.unit.cargo == null || !(on || (trail.length && options().some(o => o.aboard && o.node === n.id)))) return;
+      const y = n.y - 27, t = s('g', { class: 'crew' }, top);
+      s('path', { d: `M${n.x},${n.y - 10} V${y + 11}`, stroke: '#fff', 'stroke-width': 2 }, t); s('circle', { cx: n.x, cy: y, r: 17, fill: 'transparent' }, t);
+      s('circle', { cx: n.x, cy: y, r: 11, fill: col(n.unit.cargo), stroke: on ? '#fff' : '#fbbf24', 'stroke-width': 3, 'stroke-dasharray': on ? null : '5 3' }, t); mark(s('g', { class: 'tok' }, t), 'A', n.x, y, 10); s('title', {}, t, 'Tropa a bordo de ' + n.name);
+      t.addEventListener('click', () => { if (!drag.moved) tap(n.id, true); });
+    });
+    const kin = trail[1] && !trail[1].aboard && nodes.find(n => n.id === trail[1].node); if (kin) s('circle', { cx: kin.x, cy: kin.y, r: 13, fill: 'none', stroke: '#fff', 'stroke-width': 3, 'pointer-events': 'none' }, top);
     (p.extra || []).forEach(x => {
       const e = s('circle', { cx: x.x, cy: x.y, r: x.r, class: 'extra' + (targets.has(x.id) ? ' target' : '') }, top); s('title', {}, e, x.tip);
       e.addEventListener('click', () => { if (!drag.moved) tap(x.id); });
@@ -449,10 +457,12 @@
     box.x += Math.sign(best.x - cx) * Math.max(0, Math.abs(best.x - cx) - dx); box.y += Math.sign(best.y - cy) * Math.max(0, Math.abs(best.y - cy) - dy);
   }
 
-  function tap(id) {
+  function tap(id, aboard) {
     if (turn != null) return;
     if (V.landing) { if (V.landing.options.some(o => o.node === id)) togglePick(id); return; }
-    const o = trail.length && options().find(x => x.node === id);
+    // en una casilla puede haber dos a quien elegir: la flota y la tropa que lleva, que tiene su propia ficha
+    const all = trail.length ? options().filter(x => x.node === id) : [], o = aboard ? all.find(x => x.aboard) : all[0];
+    if (all.length > 1 && !aboard) { if (!trail[trail.length - 1].ask) choose({ node: id, label: all[1].label, ask: 1, opts: all }); return; }
     if (o) { choose(o); return; }
     if (trail[1] && trail[1].node === id) return;   // ya está elegida como unidad apoyada
     const u = V.units.find(x => x.id === id);
@@ -490,10 +500,10 @@
     render();
   }
   // si alguna opción no está en el mapa, se despliega la lista para poder elegirla
-  function showList() { if (options().some(o => !o.node)) open = true; }
+  function showList() { const cur = trail[trail.length - 1]; if ((cur && cur.ask) || options().some(o => !o.node)) open = true; }
   function choose(o) {
     note = '';
-    if (o.opts) { trail.push(o); if (o.part) open = false; showList(); render(); return; }
+    if (o.opts) { if (trail.length && trail[trail.length - 1].ask) { trail.pop(); open = false; } trail.push(o); showList(); render(); return; }
     draft[sel.id] = o; note = '✓ ' + o.text; last = o; open = false; sel = null; trail = []; save(); render();
   }
 
@@ -658,7 +668,7 @@
       const cur = trail[trail.length - 1], onMap = options().some(o => o.node);
       out.push(h('div', { class: 'line' }, h('b', {}, sel.label), trail.length && !wide.matches ? h('button', { 'aria-expanded': String(open), onclick: () => { open = !open; render(); } }, open ? 'Lista ▾' : 'Lista ▴') : null, nextButton(), x('✕', 'Cerrar', () => { sel = null; trail = []; open = false; render(); })),
         h('div', { class: 'quick' }, sel.menu.map(m => h('button', { class: trail[0] === m ? 'on' : null, 'aria-pressed': trail[0] === m, onclick: () => { trail = []; open = false; choose(m); } }, m.label))),
-        h('p', { class: 'muted' }, cur && cur.opts.some(o => o.part) ? `${trail[0].label} a ${cur.label}: elige a cuál de los dos.` : trail.length > 1 ? `${trail[0].label} a ${trail[1].label}: toca adónde va${options().some(o => o.node === trail[1].node) ? ', o la misma unidad para que se mantenga' : ''}.`
+        h('p', { class: 'muted' }, cur && cur.ask ? '¿A la tropa de a bordo o a la flota? Elige en la lista.' : trail.length > 1 ? `${trail[0].label} a ${trail[1].label}: toca adónde va${options().some(o => o.node === trail[1].node) ? ', o la misma unidad para que se mantenga' : ''}.`
           : cur && cur.help ? cur.help : cur && onMap && cur.opts.some(o => o.opts) ? 'Toca en el mapa la unidad.' : onMap ? 'Toca un destino en el mapa.' : trail.length ? 'Elige en la lista.' : 'Elige una orden.'));
       return out;
     }
