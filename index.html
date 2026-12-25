@@ -33,7 +33,11 @@
   .extra { fill: transparent; stroke: none; cursor: pointer; } .extra.target { stroke: var(--gold); stroke-width: 4; stroke-dasharray: 7 4; }
   .flash { fill: none; stroke: #fff; stroke-width: 4; pointer-events: none; animation: flash 2.6s ease-out both; } @keyframes flash { 0%, 30%, 60% { opacity: 1; } 15%, 45%, 75%, 100% { opacity: 0; } }
   header { grid-area: top; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
-  header .who { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+  header { border-bottom: 3px solid var(--me, var(--line)); } header .who { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; padding: 2px 11px; border-radius: 99px; background: var(--me); color: var(--me-ink); }
+  /* leyenda: siempre a la vista, encima del mapa y sin taparlo */
+  #who { order: -1; flex: none; display: flex; gap: 6px; padding: 0 8px 7px; overflow-x: auto; scrollbar-width: none; font-size: 13px; }
+  #who span[role] { flex: none; display: flex; align-items: center; padding: 2px 9px 2px 7px; border: 1px solid var(--line); border-radius: 99px; white-space: nowrap; background: var(--panel); }
+  #who .dot { margin-right: 6px; } #who span.me { border: 2px solid #fff; font-weight: 700; } #who .far { opacity: .5; }
   .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 7px; border: 1px solid #000; }
   .muted { color: var(--muted); font-size: 13px; }
   main { grid-area: map; position: relative; min-height: 0; overflow: hidden; }
@@ -70,7 +74,7 @@
     #act { border-left: 0; border-bottom: 0; border-top: 1px solid var(--line); }
     nav { border-left: 0; border-bottom: 0; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
     nav button[aria-selected=true]:not([aria-expanded=true]) { box-shadow: none; }
-    header { padding-top: 7px; padding-bottom: 7px; } #ver { top: 9px; }
+    header { padding: 7px 34px 7px 8px; gap: 4px 9px; } header .purse { display: none; } #ver { top: 9px; }
   }
   #ver { position: fixed; top: 13px; right: 12px; z-index: 5; display: flex; align-items: center; flex-direction: row-reverse; cursor: help; font-size: 12px; white-space: nowrap; background: var(--bg); border-radius: 10px; }
   #ver i { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--text); background: var(--ver); }
@@ -91,7 +95,7 @@
 <body>
 <header id="top" hidden></header>
 <span id="ver" tabindex="0" role="img"><i></i><b></b></span>
-<main id="stage" hidden><svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="Mapa"></svg><div id="tabs"></div><button id="mode"></button><button id="tint"></button><p id="old" class="muted" role="status" hidden></p></main>
+<main id="stage" hidden><svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="Mapa"></svg><div id="tabs"></div><div id="who" role="list" aria-label="Quién es quién"></div><button id="mode"></button><button id="tint"></button><p id="old" class="muted" role="status" hidden></p></main>
 <nav id="nav" role="tablist" hidden></nav>
 <div id="act" hidden></div>
 <aside id="side" hidden></aside>
@@ -100,7 +104,7 @@
 <script>
 (() => {
   // versión: nombre de color CSS y su número (igual que en version.js)
-  const VERSION = { num: 72, name: 'LightGray' };
+  const VERSION = { num: 74, name: 'LightGrey' };
   { const v = document.getElementById('ver'); v.style.setProperty('--ver', VERSION.name.toLowerCase()); v.setAttribute('aria-label', `Versión ${VERSION.num}, ${VERSION.name}`); v.lastChild.textContent = `v${VERSION.num} · ${VERSION.name}`;
     const [r, g, b] = getComputedStyle(v.firstChild).backgroundColor.match(/\d+/g).map(Number);
     if (0.299 * r + 0.587 * g + 0.114 * b < 110) v.style.background = '#ece8f8'; }
@@ -151,6 +155,8 @@
     return e;
   }
   const col = i => V.factions[i].color;
+  // Texto negro o blanco, el que mejor se lea sobre un color.
+  const inkOn = c => { const m = /^#(..)(..)(..)$/.exec(c) || [0, '88', '88', '88'], [r, g, b] = m.slice(1).map(x => parseInt(x, 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 125 ? '#000' : '#fff'; };
   const key = l => JSON.stringify(l.code);
   const PHASES = { landing: 'Aterrizaje', orders: 'Órdenes', retreats: 'Retiradas', builds: 'Construcción' };
   // aterrizaje: draft es { 1: opción, 2: opción, 3: opción }, por orden de preferencia
@@ -175,7 +181,9 @@
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, ck, raw.slice(12));
     return JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   }
+  let mine = null;   // código y clave del enlace
   async function boot() {
+    mine = null;
     let link = location.hash.slice(1);
     try { if (link) localStorage.setItem('ct_jugador', link); else link = localStorage.getItem('ct_jugador') || ''; } catch (e) { /* sin almacenamiento */ }
     const [id, k] = link.split('.');
@@ -187,12 +195,12 @@
       all = await r.json();
     } catch (e) { say('La partida todavía no está publicada, o no hay conexión. Prueba dentro de un rato.'); return; }
     if (!all.d || !all.d[id]) { say('Este enlace no es de la partida actual. Pídele uno nuevo al DJ.'); return; }
-    try { show(await unseal(all.d[id], k), false); }
+    try { const v = await unseal(all.d[id], k); mine = [id, k]; show(v, false); }
     catch (e) { console.warn(e); say('No se ha podido abrir tu partida. Comprueba que has copiado el enlace entero o actualiza el navegador.'); }
   }
 
   function show(view, isPreview) {
-    V = view; preview = !!isPreview; planet = 0; sel = null; trail = []; draft = {}; box = null; turn = null;
+    V = view; preview = !!isPreview; planet = 0; sel = null; trail = []; draft = {}; box = null; turn = null; sendNote = '';
     draftKey = `ct_jugador_borrador_${V.me.id}_${V.cycle}_${V.phase}`;
     if (!preview) try {
       // solo se recuperan las órdenes que siguen siendo posibles
@@ -301,7 +309,7 @@
   function piece(i, parent) { const e = s(i.tag, plain && i.p ? { ...i.attrs, fill: i.p } : i.attrs, parent, i.text); (i.kids || []).forEach(k => piece(k, e)); return e; }
   function drawMap() {
     svg.textContent = '';
-    const tabs = $('tabs'); tabs.textContent = '';
+    const tabs = $('tabs'); tabs.textContent = ''; $('who').textContent = '';
     const p = V.planets[planet], P = turn == null ? null : V.past[turn], then = P && P.v.includes(planet);
     if (!p) { tabs.append(h('b', {}, V.landing ? 'Tu planeta todavía no está sorteado.' : 'No te quedan unidades.')); return; }
     if (V.planets.length > 1) V.planets.forEach((q, i) => tabs.append(h('button', { class: i === planet ? 'on' : null, onclick: () => { planet = i; box = null; render(); } }, icon(q.icon), q.name + (q.gone ? ` · visto en ${when(q.gone)}` : ''))));
@@ -315,6 +323,10 @@
       if (then) { if (n.sc || n.ruin) { if (P.r.includes(n.id)) o.ruin = 1; else o.sc = 1; } if (o.sc && P.o[n.id] != null) o.owner = P.o[n.id]; if (P.u[n.id]) o.unit = P.u[n.id]; if (P.q && P.q[0] === n.id) o.odd = P.q[1]; }
       return o; });
     if (p.art) { const a = s('g', { transform: `translate(${p.art.x},${p.art.y})`, 'pointer-events': 'none' }, g); p.art.items.forEach(i => { if (i.only !== (plain ? 1 : 2)) piece(i, a); }); if (p.art.under && !plain) p.art.shade.forEach(i => piece(i, a)); }
+    // quién es quién: tú primero, luego quien está en este planeta y, más apagadas, las demás que conoces
+    const here = new Set([0]); nodes.forEach(n => { [n.owner, ...[n.unit, n.out].flatMap(u => u && !u.foe ? [u.owner, u.cargo] : [])].forEach(i => { if (i != null) here.add(i); }); });
+    if (V.landing) V.factions.forEach((f, i) => here.add(i));
+    $('who').replaceChildren(...V.factions.map((f, i) => ({ f, i, far: !here.has(i) })).sort((a, b) => a.far - b.far || a.i - b.i).map(({ f, i, far }) => h('span', { role: 'listitem', class: i ? far ? 'far' : null : 'me', title: far ? 'No está en este planeta' : null }, h('span', { class: 'dot', style: 'background:' + f.color }), i ? f.name : `Tú · ${f.name}`)));
     // de abajo arriba: casillas, luz y sombra del planeta, y colores de las facciones
     const cells = s('g', {}, g), lit = s('g', p.art ? { transform: `translate(${p.art.x},${p.art.y})`, 'pointer-events': 'none' } : {}, g), owned = s('g', {}, g);
     if (p.art && p.art.over && !plain) p.art.over.forEach(i => piece(i, lit));
@@ -354,6 +366,7 @@
           return t;
         }
         if (u.gold) s('polygon', { points: Array.from({ length: 6 }, (_, i) => `${x + r * 1.55 * Math.cos(Math.PI / 3 * i)},${y + r * 1.55 * Math.sin(Math.PI / 3 * i)}`).join(' '), fill: '#fbbf24', stroke: '#000', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }, t);
+        if (u.owner === 0) s('circle', { cx: x, cy: y, r: r + 2.8, fill: '#fff', stroke: '#000', 'stroke-width': 1 }, t);   // las tuyas, con aro blanco
         s('circle', { cx: x, cy: y, r, fill: col(u.owner), stroke: '#000', 'stroke-width': 1.4 }, t);
         mark(t, u.type, x, y, r);
         if (u.cargo != null) { s('circle', { cx: x + 8, cy: y - 8, r: 5, fill: col(u.cargo), stroke: '#000' }, t); mark(t, 'A', x + 8, y - 8, 5.2); }
@@ -475,14 +488,49 @@
     const bin = new TextEncoder().encode(JSON.stringify({ v: 1, c: V.cycle, f: V.me.id, p: V.phase, o: list.map(l => l.code) }));
     return [`🚀 ${title} · ${V.me.name} · ${When(V.cycle)}`, ...list.map(l => '• ' + l.text), '#ORD:' + btoa(String.fromCharCode(...bin)).replace(/=+$/, '')].join('\n');
   }
+  // Buzón: las órdenes van cifradas con la clave de este enlace, así que solo las abre el DJ. Vale el último envío.
+  const BOX = (location.hostname === '127.0.0.1' ? location.origin + '/api' : 'https://api.github.com') + '/repos/H2DLom/cosmic-buzon/contents/';
+  const sentKey = () => draftKey + '_env', codes = () => JSON.stringify(Object.values(draft).map(key).sort());
+  const sent = () => { try { return JSON.parse(localStorage.getItem(sentKey()) || 'null'); } catch (e) { return null; } }, sentNow = () => { const x = sent(); return !!x && x.k === codes(); };
+  const b64 = u8 => { let t = ''; u8.forEach(c => { t += String.fromCharCode(c); }); return btoa(t); };
+  let sending = false, sendNote = '';
+  async function drop() {
+    const [id, k] = mine, call = async (body) => {
+      const r = await fetch(BOX + id + '.json', { method: body ? 'PUT' : 'GET', cache: 'no-store', body: body && JSON.stringify(body), headers: { Authorization: 'Bearer ' + V.box, Accept: 'application/vnd.github+json' } });
+      return { status: r.status, ok: r.ok, data: r.ok ? await r.json() : null };
+    };
+    // ¿sigue siendo este el turno?
+    const now = await (await fetch('vistas.json?t=' + Date.now(), { cache: 'no-store' })).json(), v = now.d && now.d[id] ? await unseal(now.d[id], k) : null;
+    if (!v || v.cycle !== V.cycle || v.phase !== V.phase) throw new Error('La partida ya ha avanzado. Recarga la página para ver el turno nuevo.');
+    const iv = crypto.getRandomValues(new Uint8Array(12)), ck = await crypto.subtle.importKey('raw', bytes(k), 'AES-GCM', false, ['encrypt']);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, ck, new TextEncoder().encode(JSON.stringify({ m: message(), t: Date.now() })))), all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
+    const who = { name: 'H2DLom', email: 'H2DLom@users.noreply.github.com' };
+    for (let i = 0; i < 5; i++) {   // si dos envían a la vez, GitHub rechaza a uno: se vuelve a probar
+      const old = await call(); if (!old.ok && old.status !== 404) break;
+      const r = await call({ message: 'Envío', content: b64(all), sha: old.data ? old.data.sha : undefined, author: who, committer: who });
+      if (r.ok) return;
+      if (r.status !== 409 && r.status !== 422) break;
+      await new Promise(ok => setTimeout(ok, 400 + Math.random() * 1200));
+    }
+    throw new Error('No se han podido enviar. Prueba otra vez o mándalas por WhatsApp.');
+  }
+  async function sendOrders() {
+    if (sending) return; const k = codes(), at = sentKey();
+    sending = true; sendNote = 'Enviando…'; render();
+    try { await drop(); localStorage.setItem(at, JSON.stringify({ k, t: Date.now() })); sendNote = ''; }
+    catch (e) { sendNote = e instanceof TypeError ? 'No hay conexión. Tus órdenes siguen aquí: prueba otra vez.' : e.message; }
+    sending = false; render();
+  }
   function sendBox() {
+    const direct = V.box && !preview && mine, x = direct && sent(), same = direct && sentNow();
     const n = Object.keys(draft).length, none = !n || (V.landing && n < wanted()), done = h('span', { class: 'muted', role: 'status' });
-    return [h('h2', { id: 'send' }, 'Enviar'), h('div', { class: 'wrap' },
-      h('button', { class: 'primary', disabled: none ? '' : null, onclick: () => window.open('https://wa.me/?text=' + encodeURIComponent(message()), '_blank', 'noopener') }, 'Enviar por WhatsApp'),
+    return [h('h2', { id: 'send' }, 'Enviar'), direct ? h('button', { class: 'primary', id: 'direct', style: 'width:100%;margin-bottom:6px', disabled: none || same || sending ? '' : null, onclick: sendOrders }, sending ? 'Enviando…' : same ? '✓ Enviadas al DJ' : x ? 'Enviar los cambios al DJ' : 'Enviar al DJ') : null,
+      direct ? h('p', { class: 'muted', role: 'status', style: 'margin:0 0 12px' }, sendNote || (same ? `Enviadas a las ${new Date(x.t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}. Puedes cambiarlas y enviarlas otra vez hasta que el DJ resuelva.` : x ? 'Has cambiado algo desde el último envío: envíalas otra vez para que cuente.' : needs().length ? `Ojo: ${left()} por ordenar.` : 'Solo las ve el DJ.')) : null,
+      h('div', { class: 'wrap' }, h('button', { class: direct ? null : 'primary', disabled: none ? '' : null, onclick: () => window.open('https://wa.me/?text=' + encodeURIComponent(message()), '_blank', 'noopener') }, 'Enviar por WhatsApp'),
       h('button', { id: 'copy', disabled: none ? '' : null, onclick: async () => {
         try { await navigator.clipboard.writeText(message()); done.textContent = 'Copiado.'; }
         catch (e) { const t = h('textarea', { rows: 6, style: 'width:100%' }); t.value = message(); done.replaceWith(t); t.select(); }
-      } }, 'Copiar mensaje')), h('p', { class: 'muted' }, 'Mándaselo solo al DJ. Si cambias algo, envía otro: vale el último.'), done];
+      } }, 'Copiar mensaje')), h('p', { class: 'muted' }, direct ? 'WhatsApp, solo si el botón de arriba falla.' : 'Mándaselo solo al DJ. Si cambias algo, envía otro: vale el último.'), done].filter(Boolean);
   }
   const NAV = {
     ordenes: ['Órdenes', 'M4 12h13M12 6l6 6-6 6'], economia: ['Economía', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M15 9c-1-1.6-6-1.8-6 .7c0 2.6 6 1.6 6 4.4c0 2.4-5 2.4-6 .6M12 6.5v11'],
@@ -544,8 +592,8 @@
   function tablePanel() {
     const out = [], r = V.ranking, place = f => 1 + r.filter(x => x.centres > f.centres).length;   // los empatados comparten puesto
     if (r) out.push(h('h2', {}, 'Clasificación'), h('table', { class: 'rank' }, h('thead', {}, h('tr', {}, h('th', {}, 'N.º'), h('th', {}, 'Facción'), h('th', {}, 'Centros'))),
-      h('tbody', {}, r.map(f => h('tr', { class: f.me ? 'me' : null }, h('td', {}, String(place(f))), h('td', {}, h('span', { class: 'dot', style: 'background:' + f.color }), f.name), h('td', {}, String(f.centres)))))));
-    out.push(h('h2', {}, 'Facciones a la vista'), h('div', {}, V.factions.map(f => h('div', {}, h('span', { class: 'dot', style: 'background:' + f.color }), f.name))));
+      h('tbody', {}, r.map(f => h('tr', { class: f.me ? 'me' : null }, h('td', {}, String(place(f))), h('td', {}, h('span', { class: 'dot', style: 'background:' + f.color }), f.name + (f.me ? ' (tú)' : '')), h('td', {}, String(f.centres)))))));
+    out.push(h('p', { class: 'muted' }, 'Encima del mapa tienes siempre quién es cada color. Tus unidades llevan un aro blanco.'));
     return out;
   }
   function pastPanel() {
@@ -573,7 +621,7 @@
     }
     const n = Object.keys(draft).length, total = V.landing ? wanted() : V.build ? V.build.max : V.units.length;
     if (!total) return note ? [h('p', { class: 'muted', style: 'margin:0', role: 'status' }, note)] : out;
-    out.push(h('div', { class: 'line' }, h('span', { class: 'muted', role: 'status' }, V.landing || V.build ? note || `${n} de ${total} elegidas.` : note ? `${note} · ${left()}` : `${left()[0].toUpperCase() + left().slice(1)}${needs().length ? ' por ordenar' : ''}.`), nextButton(), n ? h('button', { class: 'primary', onclick: () => { open = true; render(); const t = $('send'); if (t) t.scrollIntoView({ block: 'nearest' }); } }, 'Enviar…') : null));
+    out.push(h('div', { class: 'line' }, h('span', { class: 'muted', role: 'status' }, V.landing || V.build ? note || `${n} de ${total} elegidas.` : note ? `${note} · ${left()}` : `${left()[0].toUpperCase() + left().slice(1)}${needs().length ? ' por ordenar' : ''}.`), nextButton(), n ? h('button', { class: 'primary', onclick: () => { open = true; render(); const t = $('send'); if (t) t.scrollIntoView({ block: 'start' }); } }, V.box && !preview && mine && sentNow() ? '✓ Enviadas' : 'Enviar…') : null));
     return out;
   }
 
@@ -581,8 +629,9 @@
   function leaveSheet() { try { if (V.sheet) localStorage.setItem('ct_reglas', JSON.stringify(V.sheet)); else localStorage.removeItem('ct_reglas'); } catch (e) { /* sin almacenamiento */ } }
   function render() {
     const me = V.me, phase = PHASES[V.phase], side = $('side');
-    $('top').replaceChildren(h('span', { class: 'who' }, h('span', { class: 'dot', style: 'background:' + V.factions[0].color }), me.name),
-      h('span', { class: 'muted' }, `${When(V.cycle)} · ${phase}`), h('span', { class: 'muted' }, me.purse), h('a', { class: 'muted', href: 'reglas.html', target: '_blank', rel: 'noopener', onclick: leaveSheet }, 'Reglas'));
+    $('top').style.setProperty('--me', col(0)); $('top').style.setProperty('--me-ink', inkOn(col(0)));
+    $('top').replaceChildren(h('span', { class: 'who' }, 'Eres ' + me.name),
+      h('span', { class: 'muted' }, `${When(V.cycle)} · ${phase}`), h('span', { class: 'muted purse' }, me.purse), h('a', { class: 'muted', href: 'reglas.html', target: '_blank', rel: 'noopener', onclick: leaveSheet }, 'Reglas'));
     $('nav').replaceChildren(...Object.entries(NAV).map(([t, [label, d]]) => {
       const g = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); s('path', { d }, g);
       return h('button', { role: 'tab', 'data-tab': t, class: t === 'noticias' && news ? 'new' : null, 'aria-selected': t === tab, 'aria-expanded': t === tab && (open || wide.matches), onclick: () => setTab(t) }, g, label);
@@ -600,7 +649,7 @@
 
   $('file').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try { const v = JSON.parse(await f.text()); if (!v.me || !v.planets) throw new Error(); show(v, false); } catch (err) { say('Ese archivo no es una vista de jugador.'); }
+    try { const v = JSON.parse(await f.text()); if (!v.me || !v.planets) throw new Error(); mine = null; show(v, false); } catch (err) { say('Ese archivo no es una vista de jugador.'); }
   };
   window.CTJugador = { show, say };
   window.addEventListener('hashchange', boot);

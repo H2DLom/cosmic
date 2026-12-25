@@ -46,7 +46,7 @@
   // Página de entrada: con la llave trae el resto desde un repositorio privado. Aquí no hay nada más que ver.
   const LOCAL = location.hostname === '127.0.0.1';   // pruebas con un GitHub simulado
   const API = LOCAL ? location.origin + '/api' : 'https://api.github.com';
-  const OWNER = 'H2DLom', HOME = 'cosmic-dj', PUB = 'cosmic', SAVE = 'partida.json.gz';
+  const OWNER = 'H2DLom', HOME = 'cosmic-dj', PUB = 'cosmic', SAVE = 'partida.json.gz', MAIL = 'cosmic-buzon', MAILKEY = 'buzon.json.gz';
   const KEEP = 'ct_llave', META = 'ct_nube', DRAFT = 'ct_dj_v1';
   const $ = id => document.getElementById(id), enc = new TextEncoder(), dec = new TextDecoder();
   const say = (t, bad) => { $('say').textContent = t || ''; $('say').className = bad ? 'bad' : ''; };
@@ -74,15 +74,14 @@
   }
 
   // ---- GitHub
-  let token = '', expires = null;
+  let token = '';
   const fail = (text, more) => Object.assign(new Error(text), more);
-  async function api(path, body, method) {
+  async function api(path, body, method, key = token) {
     let r;
     try {
       r = await fetch(`${API}/repos/${OWNER}/${path}`, { method: method || (body ? 'PUT' : 'GET'), cache: 'no-store', body: body ? JSON.stringify(body) : undefined,
-        headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } });
+        headers: { Authorization: 'Bearer ' + key, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } });
     } catch (e) { throw fail('No hay conexión con GitHub. Prueba otra vez en un momento.', { offline: true }); }
-    const until = r.headers.get('github-authentication-token-expiration'); if (until) expires = new Date(until.replace(' UTC', 'Z').replace(' ', 'T'));
     if (r.ok) return r.json();
     if (r.status === 401) throw fail('GitHub no acepta la llave: puede que haya caducado o que la hayas anulado. Crea otra y vuelve a ponerla.', { status: 401 });
     if (r.status === 409 || (r.status === 422 && body)) throw fail('Alguien lo ha cambiado antes.', { conflict: true, status: r.status });
@@ -90,10 +89,10 @@
     if (r.status === 404) throw fail(`La llave no llega al repositorio ${path.split('/')[0]}. Revisa que lo hayas incluido al crearla.`, { status: 404 });
     throw fail('GitHub ha respondido con un error (' + r.status + '). Prueba otra vez en un momento.', { status: r.status });
   }
-  const list = async (repo, dir = '') => Object.fromEntries((await api(`${repo}/contents/${dir}`)).map(f => [f.name, f.sha]));
-  const blob = async (repo, sha) => unb64((await api(`${repo}/git/blobs/${sha}`)).content);
+  const list = async (repo, dir = '', key) => Object.fromEntries((await api(`${repo}/contents/${dir}`, null, 'GET', key)).map(f => [f.name, f.sha]));
+  const blob = async (repo, sha, key) => unb64((await api(`${repo}/git/blobs/${sha}`, null, 'GET', key)).content);
   const who = { name: OWNER, email: OWNER + '@users.noreply.github.com' };   // que el historial no enseñe ningún correo
-  const put = async (repo, path, u8, sha, message) => (await api(`${repo}/contents/${path}`, { message, content: b64(u8), sha, author: who, committer: who })).content.sha;
+  const put = async (repo, path, u8, sha, message, key) => (await api(`${repo}/contents/${path}`, { message, content: b64(u8), sha, author: who, committer: who }, 'PUT', key)).content.sha;
 
   // ---- lo que usa el panel
   let files = {}, saveSha = null;
@@ -109,7 +108,6 @@
   const cloud = {
     start: null, dirty: false,
     meta,
-    get daysLeft() { return expires ? Math.floor((expires - Date.now()) / 864e5) : null; },
     map: async () => { const m = await list(HOME, 'maps'); return dec.decode(await blob(HOME, m['cosmic_tournament.json'])); },
     frame: async (name, inGame) => URL.createObjectURL(new Blob([await whole(name, inGame ? '<script>window.CT_INGAME = true<\/script>' : '')], { type: 'text/html' })),
     // Guardar: GitHub la rechaza si la de allí no es la última que vimos, así un dispositivo no pisa a otro.
@@ -122,10 +120,25 @@
     // Publicar: si las páginas de los jugadores han cambiado, van delante de las vistas.
     async publish(views) {
       const [mine, theirs] = await Promise.all([list(HOME), list(PUB)]);
-      for (const [from, to] of [['jugador.html', 'index.html'], ['reglas.html', 'reglas.html']])
+      for (const [from, to] of [['jugador.html', 'index.html'], ['reglas.html', 'reglas.html'], ['entrar.html', 'entrar.html']])
         if (mine[from] && mine[from] !== theirs[to]) await put(PUB, to, await blob(HOME, mine[from]), theirs[to], 'Página');
       await put(PUB, 'vistas.json', enc.encode(views), theirs['vistas.json'], 'Turno');
     },
+    // Buzón donde los jugadores dejan sus órdenes. Tiene su propia llave, que solo abre ese repositorio.
+    mail: null,
+    async mailOpen(key) {
+      // esta llave les llega a los jugadores: si abre algo más que el buzón, no vale
+      const no = e => e.status === 404 || e.status === 403, wide = repo => fail(`Esa llave también abre ${repo}. Crea otra que solo tenga cosmic-buzon.`);
+      let home = true; try { await list(HOME, '', key); } catch (e) { if (!no(e)) throw e; home = false; }
+      if (home) throw wide(HOME);
+      // el público lo lee cualquiera; para saber si puede escribir se pide un cambio con una versión falsa, que GitHub nunca acepta
+      let pub = true; try { await put(PUB, 'index.html', enc.encode('x'), '0'.repeat(40), 'Prueba', key); } catch (e) { if (no(e)) pub = false; else if (!e.conflict) throw e; }
+      if (pub) throw wide(PUB);
+      const all = await list(MAIL, '', key);
+      await put(MAIL, 'prueba.txt', enc.encode('' + Date.now()), all['prueba.txt'], 'Prueba', key);   // que además pueda escribir
+      await put(HOME, MAILKEY, await zip(JSON.stringify({ key })), (await list(HOME))[MAILKEY], 'Buzón'); cloud.mail = key;
+    },
+    mailList: () => list(MAIL, '', cloud.mail), mailRead: sha => blob(MAIL, sha, cloud.mail),
     // ¿Se ve ya en la página? Pregunta cada 10 segundos durante 6 minutos.
     async live(views) {
       for (let i = 0; i < 36; i++) {
@@ -150,6 +163,7 @@
       if (files[SAVE] && m.sha !== files[SAVE]) { say(''); show('choose'); use = await new Promise(ok => document.querySelectorAll('[data-pick]').forEach(b => { b.onclick = () => ok(b.dataset.pick); })); }
     }
     if (use === 'draft') { cloud.start = kept; cloud.dirty = true; } else meta(false);
+    if (files[MAILKEY]) cloud.mail = JSON.parse(await unzip(await blob(HOME, files[MAILKEY]))).key;
     window.CTCloud = cloud;
     document.open(); document.write(page); document.close();
   }
