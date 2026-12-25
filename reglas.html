@@ -7,124 +7,164 @@
 <meta name="referrer" content="no-referrer">
 <title>Cosmic Tournament · Reglas</title>
 <!-- Página pública de los jugadores: solo lo que pueden saber desde el primer turno. Lo que se aprende después llega desde la página de cada uno. -->
-<style>
+<style id="estilo">
   :root { color-scheme: dark; --bg: #0e061c; --panel: #170c2b; --line: #35285a; --text: #ece8f8; --muted: #a79fc4; --mint: #64ffda; --gold: #fbbf24; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 system-ui, sans-serif; }
-  main { max-width: 660px; margin: 0 auto; padding: 22px 18px 60px; }
-  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px; text-wrap: balance; }
-  h2 { font-size: 20px; margin: 34px 0 8px; color: var(--mint); }
-  p { margin: 8px 0; } ul, ol { margin: 8px 0; padding-left: 22px; } li { margin: 6px 0; }
-  .lead { color: var(--muted); }
-  dl { margin: 8px 0; } dt { font-weight: 700; margin-top: 12px; } dd { margin: 2px 0 0; }
-  .ej { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
-  .new { border-left: 3px solid var(--mint); padding-left: 14px; margin: 18px 0; } .new h3 { margin: 0 0 4px; font-size: 18px; } [hidden] { display: none; }
-  b { color: #fff; } a { color: var(--mint); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 22px 14px 60px; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 4px; } h2 { font-size: 20px; margin: 34px 0 10px; color: var(--mint); } h3 { margin: 0 0 10px; font-size: 18px; }
+  .lead { color: var(--muted); margin: 0; } a { color: var(--mint); } b { color: #fff; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(166px, 1fr)); gap: 10px; align-items: start; } .cards > .slot { display: contents; font-style: normal; }
+  .card { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; overflow: hidden; }
+  .card svg { display: block; width: 100%; height: auto; } .card .cap { display: block; padding: 2px 10px 11px; min-height: 53px; text-align: center; font-weight: 600; line-height: 1.25; text-wrap: balance; }
+  summary { list-style: none; cursor: pointer; position: relative; } summary::-webkit-details-marker { display: none; }
+  summary::after { content: '?'; position: absolute; bottom: 9px; right: 7px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--muted); font: 700 13px/20px system-ui; text-align: center; }
+  summary .cap { padding: 2px 30px 11px 12px !important; }
+  details[open] > summary::after { content: '×'; color: var(--mint); border-color: var(--mint); } summary:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px; border-radius: 10px; }
+  .card p { margin: 0; padding: 9px 12px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; }
+  .new { border-left: 3px solid var(--mint); padding-left: 12px; margin: 16px 0; } [hidden] { display: none !important; }
+  .new p, .new li { margin: 6px 0; } .new .card p { margin: 0; }
+  @media (max-width: 380px) { .cards { grid-template-columns: 1fr 1fr; gap: 8px; } .card .cap { font-size: 15px; } }
+  /* las fichas repiten su movimiento; quien prefiera menos animación ve solo las flechas */
+  @media (prefers-reduced-motion: no-preference) {
+    .go { animation: go 3.6s ease-in-out infinite; } .back { animation: back 3.6s ease-in-out infinite; } .late { animation: go 3.6s ease-in-out infinite; animation-delay: .35s; }
+    @keyframes go { 0%, 22% { transform: none; } 58%, 90% { transform: translate(var(--dx), var(--dy)); opacity: 1; } 96% { transform: translate(var(--dx), var(--dy)); opacity: 0; } 97% { transform: none; opacity: 0; } 100% { transform: none; opacity: 1; } }
+    @keyframes back { 0%, 22%, 72%, 100% { transform: none; } 47% { transform: translate(calc(var(--dx) * .55), calc(var(--dy) * .55)); } }
+  }
 </style>
 </head>
 <body>
 <main>
 <h1>Cosmic Tournament: las reglas</h1>
-<p class="lead">Es Diplomacy en un planeta: no hay dados, todos mueven a la vez y nadie está obligado a cumplir lo que promete.</p>
-<p class="lead" id="fase">Estas son las reglas del comienzo. Durante la partida pueden aparecer otras: abre siempre esta hoja desde tu página, con el botón «Reglas».</p>
+<p class="lead">Sin dados. Todos mueven a la vez. Toca un dibujo con «?» para saber más.</p>
+<p class="lead" id="fase">Habrá reglas nuevas: abre esta hoja siempre desde tu página.</p>
 
-<section id="basico">
-<h2>Lo básico</h2>
-<ul>
-  <li>Compites por los <b>centros de suministro</b>, los territorios con estrella. Cuantos más tengas, más unidades puedes mantener. En la clasificación manda quien tiene más.</li>
-  <li id="basico-1">Tus unidades son <b>ejércitos (A)</b>.</li>
-  <li>En cada casilla cabe una sola unidad, y todas tienen la misma fuerza: 1.</li>
-  <li>Habla con quien quieras, promete y miente. Las órdenes son secretas hasta que se resuelven.</li>
-</ul>
-</section>
-
-<section id="ganar">
-<h2>Cómo se gana</h2>
-<p id="ganar-1">Gana quien llegue a controlar <b>la mitad de todos los centros de la partida</b>. Se mira al acabar cada turno. El DJ lleva la cuenta.</p>
-</section>
-
-<h2>Cómo va una partida</h2>
-<ol>
-  <li><b>Aterrizaje.</b> Eliges tres centros por orden de preferencia. Si dos vais al mismo, rebotáis y pasáis a la opción siguiente. Quien agota las tres va a uno de los que queden libres. Empiezas con un ejército.</li>
-  <li><b>Turno.</b> Todos mandan sus órdenes, se resuelven a la vez y, si han expulsado a alguna unidad, su dueño la retira.</li>
-  <li><b>Ciclo.</b> Son dos turnos.</li>
-</ol>
-<p>Un centro pasa a ser tuyo si tienes una unidad en él al acabar el turno, y sigue siéndolo aunque te vayas, hasta que otro lo ocupe.</p>
-
-<section id="mover">
-<h2>Dónde se mueven</h2>
-<p>El <b>ejército</b> va por tierra, a un territorio vecino.</p>
-</section>
-<section id="ordenes">
-<h2>Las órdenes</h2>
-<dl>
-  <dt>Mover</dt><dd>Ir a una casilla. Si está ocupada, es un ataque.</dd>
-  <dt>Mantener</dt><dd>Quedarse quieta. Es lo que hace una unidad sin orden.</dd>
-  <dt>Apoyar</dt><dd>Ayudar a otra unidad en vez de moverte: le sumas 1 de fuerza. Está explicado justo debajo.</dd>
-</dl>
-</section>
-
-<section id="apoyo">
-<h2>El apoyo</h2>
-<p>La unidad que apoya <b>no se mueve</b>: le presta su fuerza a otra, que puede ser tuya o de otro jugador. Hay dos formas de hacerlo:</p>
-<ul>
-  <li><b>Apoyar para que se mantenga.</b> La otra unidad se queda quieta y aguanta mejor si la atacan.</li>
-  <li><b>Apoyar para que entre.</b> La otra unidad se mueve a una casilla y llega con más fuerza. Tienes que decir a cuál va: si al final va a otra, el apoyo no cuenta.</li>
-</ul>
-<p>Lo que importa es <b>dónde está la pelea</b>: la casilla que se defiende o en la que se quiere entrar. Tu unidad tiene que alcanzarla, y un ejército solo alcanza los <b>territorios vecinos</b>.</p>
-<div class="ej"><b>Ejemplo.</b> Tu ejército quiere entrar en un territorio donde hay un enemigo. Otro ejército tuyo, vecino de ese territorio, apoya el movimiento. Atacas con 2 y el enemigo defiende con 1: entras. Si alguien lo apoya a él para que se mantenga, son 2 contra 2 y rebotas.</div>
-</section>
-<h2>Quién gana un choque</h2>
-<ul>
-  <li>Gana quien tiene <b>más fuerza</b>: 1 por la unidad y 1 por cada apoyo.</li>
-  <li>En un <b>empate</b> no entra nadie: todos rebotan y se quedan donde estaban. Quien defendía conserva su sitio.</li>
-  <li>Un apoyo <b>se corta</b> si otra facción ataca a la unidad que apoya, aunque el ataque rebote. Hay una excepción: si el ataque viene de la casilla contra la que apoya, solo se corta si la expulsan.</li>
-  <li>No puedes expulsar a tus propias unidades.</li>
-</ul>
-
-<h2>Retiradas</h2>
-<p>Una unidad expulsada se retira a una casilla vecina libre, pero no a la de quien la atacó ni a una donde haya habido un choque. Si no hay adónde ir, o si dos se retiran al mismo sitio, se pierden.</p>
-
-<section id="construir">
-<h2>Construcción</h2>
-  <p>Al acabar cada <b>ciclo</b> se cuentan los centros. Puedes tener tantas unidades como centros:</p>
-  <ul>
-    <li id="construir-1">Si te faltan unidades, construyes ejércitos en cualquier centro tuyo que esté vacío.</li>
-    <li>Si te sobran, eliges cuáles disuelves.</li>
-  </ul>
-<ul>
-  <li>Si tienes todos los centros del planeta, mantienes gratis una unidad más.</li>
-</ul>
-</section>
-
-<h2>Cómo mandar tus órdenes</h2>
-<ol>
-  <li>Abre tu enlace personal. No lo compartas: quien lo tenga ve lo mismo que tú.</li>
-  <li>Toca una unidad, elige la orden y toca el destino.</li>
-  <li>Pulsa «Enviar por WhatsApp» y mándaselo <b>solo al DJ</b>, con el mensaje entero.</li>
-  <li>Si cambias de idea, envía otro antes de que se cierre el turno. Vale el último.</li>
-</ol>
-
-<h2>Si no mandas órdenes</h2>
-<ul>
-  <li>Si fallas un turno, tus unidades se quedan quietas.</li>
-  <li>Si pasas dos turnos seguidos sin mandar nada, un bot se encarga de tu facción. Solo defiende lo que tienes: nunca ataca.</li>
-  <li>En cuanto vuelvas a mandar órdenes, recuperas el mando.</li>
-</ul>
+<section id="basico"><h2>Lo básico</h2><div class="cards"><i class="slot" data-c="centro"></i><i class="slot" id="basico-1" data-c="ejercito"></i><i class="slot" data-c="una"></i><i class="slot" data-c="habla"></i></div></section>
+<section id="ganar"><h2>Cómo se gana</h2><div class="cards" id="ganar-1"><i class="slot" data-c="mitad"></i></div></section>
+<section><h2>La partida</h2><div class="cards"><i class="slot" data-c="aterriza"></i><i class="slot" data-c="ciclo"></i><i class="slot" data-c="tomar"></i><i class="slot" data-c="dejar"></i></div></section>
+<section id="mover"></section>
+<section id="ordenes"><h2>Las órdenes</h2><div class="cards"><i class="slot" data-c="mover"></i><i class="slot" data-c="mantener"></i><i class="slot" data-c="apoyar"></i></div></section>
+<section id="apoyo"><h2>El apoyo</h2><div class="cards"><i class="slot" data-c="entrar"></i><i class="slot" data-c="aguantar"></i><i class="slot" data-c="lejos"></i><i class="slot" data-c="otro"></i><i class="slot" data-c="ajeno"></i></div></section>
+<section><h2>Quién gana un choque</h2><div class="cards"><i class="slot" data-c="gana"></i><i class="slot" data-c="empate"></i><i class="slot" data-c="vacia"></i><i class="slot" data-c="corta"></i><i class="slot" data-c="propia"></i></div></section>
+<section><h2>Retiradas</h2><div class="cards"><i class="slot" data-c="retira"></i><i class="slot" data-c="sinsitio"></i><i class="slot" data-c="dosretiran"></i></div></section>
+<section id="construir"><h2>Construcción</h2><div class="cards"><i class="slot" id="construir-1" data-c="faltan"></i><i class="slot" data-c="sobran"></i><i class="slot" data-c="todos"></i></div></section>
+<section><h2>Mandar órdenes</h2><div class="cards"><i class="slot" data-c="toca"></i><i class="slot" data-c="envia"></i><i class="slot" data-c="ultimo"></i><i class="slot" data-c="enlace"></i></div></section>
+<section><h2>Si no mandas nada</h2><div class="cards"><i class="slot" data-c="falta1"></i><i class="slot" data-c="falta2"></i><i class="slot" data-c="vuelve"></i></div></section>
 </main>
+<script id="dibujo">
+// Viñetas: cada una es una lista de piezas sobre un lienzo de 200 × 140. Un sitio es una letra de AT o [x, y].
+const Dibujo = (() => {
+  const NS = 'http://www.w3.org/2000/svg', AT = { a: [40, 44], b: [100, 44], c: [160, 44], d: [70, 96], e: [130, 96] };
+  const TEAM = ['#22a861', '#e5484d', '#7c6cf0', '#8b93a7'], LAND = { land: '#4a5876', me: '#1d5c42', foe: '#6d2833', other: '#41387e', grey: '#9ca3af', dark: '#6b7280', dead: '#2c2433' }, INK = { move: '#fbbf24', fail: '#ff6b6b', back: '#ffffff', help: '#7dd3fc', load: '#f0abfc' };
+  const GLYPH = { F: 'M0,-10 C2.6,-7 3.4,-3 3.4,1 L9,6 L9,9 L3.2,7 L2,10 L-2,10 L-3.2,7 L-9,9 L-9,6 L-3.4,1 C-3.4,-3 -2.6,-7 0,-10 Z', A: 'M0,-8 C4.6,-8 7,-5 7,-1 L7,3 L4,7.5 L1.6,7.5 L1.6,1.6 L5,1.6 L5,-1.4 L-5,-1.4 L-5,1.6 L-1.6,1.6 L-1.6,7.5 L-4,7.5 L-7,3 L-7,-1 C-7,-5 -4.6,-8 0,-8 Z' };
+  const at = p => (typeof p === 'string' ? AT[p] : p);
+  const el = (tag, attrs, parent, text) => { const e = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => { if (v != null) e.setAttribute(k, v); }); if (text != null) e.textContent = text; if (parent) parent.append(e); return e; };
+  const poly = (x, y, r, turn = -90, n = 6) => Array.from({ length: n }, (_, i) => { const a = (turn + 360 / n * i) * Math.PI / 180; return `${(x + r * Math.cos(a)).toFixed(1)},${(y + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
+  const starry = (x, y, r) => Array.from({ length: 10 }, (_, i) => { const a = (-90 + 36 * i) * Math.PI / 180, q = i % 2 ? r * 0.42 : r; return `${(x + q * Math.cos(a)).toFixed(1)},${(y + q * Math.sin(a)).toFixed(1)}`; }).join(' ');
+  const badge = (g, x, y, text, color, r = 9) => { el('circle', { cx: x, cy: y, r, fill: '#0e061c', stroke: color, 'stroke-width': 2 }, g); el('text', { x, y: y + 0.5, 'font-size': r * 1.25, 'font-weight': 800, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#fff' }, g, text); };
+  const tip = (x, y, ux, uy, k) => `${x},${y} ${x - ux * k - uy * k * 0.62},${y - uy * k + ux * k * 0.62} ${x - ux * k + uy * k * 0.62},${y - uy * k - ux * k * 0.62}`;
+  const PIECES = {
+    // casilla: sitio, color, { star, r, t: nombre }
+    h(g, p, fill = 'land', o = {}) { const [x, y] = at(p); el('polygon', { points: poly(x, y, o.r || 33), fill: LAND[fill] || fill, stroke: '#0a0414', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, g); if (o.star) PIECES.star(g, [x + (o.sx || 0), y + (o.sy == null ? 14 : o.sy)], o.star === 1 ? 7 : o.star); if (o.t) PIECES.t(g, [x, y + (o.r || 33) + 9], o.t); },
+    star(g, p, r = 7, fill = '#fff') { const [x, y] = at(p); el('polygon', { points: starry(x, y, r), fill, stroke: '#000', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }, g); },
+    // ficha: sitio, equipo (0 tú, 1 rival, 2 otro), tipo, { to, back, late, n: fuerza, load, gold, x: perdida, dim, r }
+    u(g, p, who = 0, type = 'A', o = {}) {
+      const [x, y] = at(p), r = o.r || 12, e = el('g', { class: o.to ? (o.back ? 'back' : o.late ? 'late' : 'go') : null, opacity: o.dim ? 0.4 : null }, g);
+      if (o.to) { const t = at(o.to); e.style.setProperty('--dx', t[0] - x + 'px'); e.style.setProperty('--dy', t[1] - y + 'px'); }
+      if (o.gold) el('polygon', { points: poly(x, y, r * 1.6, 0), fill: '#fbbf24', stroke: '#000', 'stroke-width': 1.3 }, e);
+      if (who === 0) el('circle', { cx: x, cy: y, r: r + 2.8, fill: '#fff', stroke: '#000' }, e);
+      el('circle', { cx: x, cy: y, r, fill: TEAM[who], stroke: '#000', 'stroke-width': 1.4 }, e);
+      if (type) el('path', { d: GLYPH[type], transform: `translate(${x},${y}) scale(${r / 14})`, fill: '#fff' }, e);
+      if (o.load != null) { el('circle', { cx: x + 11, cy: y - 11, r: 7.5, fill: TEAM[o.load], stroke: '#fff', 'stroke-width': 1.4 }, e); el('path', { d: GLYPH.A, transform: `translate(${x + 11},${y - 11}) scale(.55)`, fill: '#fff' }, e); }
+      if (o.n != null) badge(e, x - 13, y - 13, o.n, who ? INK.fail : INK.move, 8.5);
+      if (o.x) PIECES.x(g, [x, y], 12);
+    },
+    // flecha: de, a, estilo
+    m(g, p, q, kind = 'move', from = 14, gap = 5) {
+      const a = at(p), b = at(q), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, x = b[0] - ux * gap, y = b[1] - uy * gap, c = INK[kind], dash = kind === 'back' ? '5 4' : null;
+      [['#000', 7.4, 2.6], [c, 4.6, 0]].forEach(([k, w, m], i) => { el('line', { x1: a[0] + ux * from, y1: a[1] + uy * from, x2: x - ux * 9, y2: y - uy * 9, stroke: k, 'stroke-width': w, 'stroke-dasharray': i ? dash : null }, g); el('polygon', { points: tip(x, y, ux, uy, 12), fill: k, stroke: k, 'stroke-width': m, 'stroke-linejoin': 'round' }, g); });
+    },
+    // apoyo: de quien ayuda, al punto donde ayuda; `bad`: no cuenta
+    s(g, p, q, bad) {
+      const a = at(p), b = at(q), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, sx = a[0] + (b[0] - a[0]) / L * 13, sy = a[1] + (b[1] - a[1]) / L * 13, d = `M${sx},${sy} Q${(sx + b[0]) / 2 - (b[1] - sy) * 0.18},${(sy + b[1]) / 2 + (b[0] - sx) * 0.18} ${b[0]},${b[1]}`;
+      [['#000', 5.4], [bad ? '#8b93a7' : INK.help, 3]].forEach(([c, w]) => el('path', { d, fill: 'none', stroke: c, 'stroke-width': w }, g)); badge(g, b[0], b[1], bad ? '✕' : '+1', bad ? INK.fail : INK.help, 9);
+    },
+    // arco: p acepta lo que llega por la mitad de su flecha
+    arc(g, p, q) { const b = at(p), m = at(q), L = Math.hypot(m[0] - b[0], m[1] - b[1]) || 1, k = 20, cx = (m[0] + b[0]) / 2 - (m[1] - b[1]) / L * k, cy = (m[1] + b[1]) / 2 + (m[0] - b[0]) / L * k; [['#000', 5.4], [INK.load, 3]].forEach(([c, w]) => el('path', { d: `M${b[0]},${b[1]} Q${cx},${cy} ${m[0]},${m[1]}`, fill: 'none', stroke: c, 'stroke-width': w }, g)); el('circle', { cx: m[0], cy: m[1], r: 8, fill: INK.load, stroke: '#000', 'stroke-width': 1.5 }, g); el('path', { d: 'M0,-6 V-1.2 M-2.6,-3.6 L0,-1 L2.6,-3.6 M-5.2,1 H5.2 L3.4,5 H-3.4 Z', transform: `translate(${m[0]},${m[1]})`, fill: 'none', stroke: '#1c0626', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g); },
+    dots(g, p, q) { const a = at(p), b = at(q); el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: INK.load, 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-dasharray': '.1 8' }, g); },
+    shield(g, p, k = 1) { const [x, y] = at(p); el('path', { d: 'M0,-10 L9,-6.5 V0 C9,6 4.5,9.5 0,11 C-4.5,9.5 -9,6 -9,0 V-6.5 Z', transform: `translate(${x},${y}) scale(${k})`, fill: INK.help, stroke: '#000', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, g); },
+    n(g, p, text, kind = 'move', r = 10) { const [x, y] = at(p); badge(g, x, y, text, INK[kind], r); },
+    x(g, p, r = 11) { const [x, y] = at(p), d = `M${x - r},${y - r} L${x + r},${y + r} M${x + r},${y - r} L${x - r},${y + r}`; [['#000', 7.5], [INK.fail, 4.6]].forEach(([c, w]) => el('path', { d, stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', fill: 'none' }, g)); },
+    v(g, p, k = 1) { const [x, y] = at(p), d = `M${x - 9 * k},${y} L${x - 2 * k},${y + 8 * k} L${x + 11 * k},${y - 8 * k}`; [['#000', 8], ['#64ffda', 5]].forEach(([c, w]) => el('path', { d, stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' }, g)); },
+    t(g, p, text, size = 12, fill = '#ece8f8') { const [x, y] = at(p); el('text', { x, y, 'font-size': size, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill, stroke: '#0e061c', 'stroke-width': 3, 'paint-order': 'stroke' }, g, text); },
+    // trazo libre: d, relleno, borde, grosor, { dash, o: opacidad }
+    p(g, d, fill = 'none', stroke = '#ece8f8', w = 2.5, o = {}) { el('path', { d, fill, stroke, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': o.dash, opacity: o.o }, g); },
+    o(g, p, r, fill = 'none', stroke = '#ece8f8', w = 2.5, o = {}) { const [x, y] = at(p); el('circle', { cx: x, cy: y, r, fill, stroke, 'stroke-width': w, 'stroke-dasharray': o.dash, opacity: o.o }, g); }
+  };
+  const draw = (list, label, box = '0 0 200 140') => { const svg = el('svg', { viewBox: box, role: 'img', 'aria-label': label }); (list || []).forEach(([k, ...rest]) => { if (PIECES[k]) PIECES[k](svg, ...rest); }); return svg; };
+  // viñeta: { d: dibujo, t: lo justo, q: la letra pequeña, solo si se toca }
+  function card(c) {
+    const e = document.createElement(c.q ? 'details' : 'div'), top = c.q ? document.createElement('summary') : e, cap = document.createElement('span'); e.className = 'card';
+    cap.className = 'cap'; cap.textContent = c.t; top.append(draw(c.d, c.t, c.box), cap); if (c.q) { const p = document.createElement('p'); p.textContent = c.q; e.append(top, p); } return e;
+  }
+  return { draw, card };
+})();
+</script>
 <script>
+const GROUND = [['h', 'a'], ['h', 'b'], ['h', 'c'], ['h', 'd'], ['h', 'e']], PHONE = 'M70,12 h60 a8,8 0 0 1 8,8 v100 a8,8 0 0 1 -8,8 h-60 a8,8 0 0 1 -8,-8 v-100 a8,8 0 0 1 8,-8 Z';
+const bubble = (x, y, w, h, side) => `M${x},${y} h${w} a7,7 0 0 1 7,7 v${h} a7,7 0 0 1 -7,7 h${side > 0 ? -w + 14 : -8} l${side > 0 ? -12 : 2},11 l${side > 0 ? 2 : -12},-11 h${side > 0 ? -4 : -w + 18} a7,7 0 0 1 -7,-7 v${-h} a7,7 0 0 1 7,-7 Z`;
+const stars = (n, on, x0, y, gap = 24) => Array.from({ length: n }, (_, i) => ['star', [x0 + i * gap, y], 10, i < on ? '#fbbf24' : '#3d3358']);
+const CARDS = {
+  centro: { t: '1 centro = plaza para 1 unidad', q: 'Los territorios con estrella son los centros de suministro. Cuantos más tengas, más unidades puedes tener.', d: [['h', [58, 70], 'me', { r: 40, star: 20, sy: 0 }], ['m', [100, 70], [132, 70], 'move', 0, 0], ['u', [160, 70], 0, 'A', { r: 19 }]] },
+  ejercito: { t: 'Ejército (A). Fuerza: 1', d: [['h', [100, 70], 'me', { r: 48 }], ['u', [100, 70], 0, 'A', { r: 24 }], ['n', [130, 42], '1', 'move', 13]] },
+  una: { t: 'Una unidad por casilla', d: [['h', [100, 70], 'land', { r: 52 }], ['u', [82, 70], 0, 'A', { r: 14 }], ['u', [118, 70], 1, 'A', { r: 14 }], ['x', [100, 70], 30]] },
+  habla: { t: 'Habla, pacta… o miente', q: 'Nadie está obligado a cumplir lo que promete. Las órdenes son secretas hasta que se resuelven.', d: [['u', [40, 104], 0, 'A', { r: 16 }], ['u', [160, 104], 1, 'A', { r: 16 }], ['p', bubble(28, 24, 52, 22, -1), '#1d5c42', '#64ffda', 2], ['p', bubble(120, 24, 52, 22, 1), '#6d2833', '#ff8a94', 2], ['v', [54, 42], 0.9], ['t', [146, 42], '¿ ?', 20]] },
+  mitad: { t: 'La mitad de todos los centros y ganas', q: 'Se mira al acabar cada turno. El DJ lleva la cuenta.', d: [...stars(6, 6, 40, 44), ...stars(6, 0, 40, 72), ['p', 'M28,98 H172', 'none', '#3d3358', 12], ['p', 'M28,98 H100', 'none', '#fbbf24', 12], ['p', 'M100,86 V112', 'none', '#fff', 3], ['t', [100, 124], '½', 18]] },
+  aterriza: { t: 'Elige 3 centros para aterrizar', q: 'Si dos vais al mismo, rebotáis y pasáis a la opción siguiente. Quien agota las tres va a uno de los que queden libres. Empiezas con un ejército.', d: [...GROUND, ['star', [40, 60], 7], ['star', [160, 60], 7], ['star', [70, 112], 7], ['n', [40, 38], '1', 'move', 12], ['n', [160, 38], '2', 'move', 12], ['n', [70, 90], '3', 'move', 12]] },
+  ciclo: { t: '1 ciclo = 2 turnos y construir', q: 'Cada turno: todos mandan órdenes, se resuelven a la vez y los expulsados se retiran.', d: [['p', 'M144,38 A54,54 0 1 1 100,16', 'none', '#fbbf24', 5], ['p', 'M90,6 L104,16 L92,28', 'none', '#fbbf24', 5], ['n', [148, 44], '1', 'help', 17], ['n', [100, 124], '2', 'help', 17], ['star', [47, 52], 19, '#fbbf24'], ['t', [100, 66], 'CICLO', 15]] },
+  tomar: { t: 'Acaba encima y es tuyo', d: [['h', 'a', 'me'], ['h', 'b', 'me', { star: 1 }], ['h', 'c'], ['h', 'd'], ['h', 'e'], ['m', 'a', 'b'], ['u', 'a', 0, 'A', { to: [100, 40] }]] },
+  dejar: { t: 'Te vas y sigue siendo tuyo', q: 'Hasta que otra facción acabe un turno en él.', d: [['h', 'a', 'me'], ['h', 'b', 'me', { star: 9, sy: 0 }], ['h', 'c'], ['h', 'd'], ['h', 'e'], ['m', 'b', 'e'], ['u', 'e', 0], ['v', [126, 22], 0.8]] },
+  mover: { t: 'Mover: a un vecino', q: 'Si la casilla está ocupada, es un ataque.', d: [...GROUND, ['m', 'a', 'b'], ['u', 'a', 0, 'A', { to: 'b' }]] },
+  mantener: { t: 'Mantener: quieta', q: 'Es lo que hace una unidad sin orden.', d: [...GROUND, ['u', 'b', 0], ['shield', [82, 58]]] },
+  apoyar: { t: 'Apoyar: prestas tu fuerza', q: 'La unidad que apoya no se mueve.', d: [...GROUND, ['m', 'a', 'b'], ['s', 'd', [70, 54]], ['u', 'a', 0], ['u', 'd', 0]] },
+  entrar: { t: 'Para entrar: 2 contra 1', d: [['h', 'a', 'me'], ['h', 'b', 'foe'], ['h', 'c'], ['h', 'd', 'me'], ['h', 'e'], ['m', 'a', 'b', 'move', 14, 17], ['s', 'd', [70, 54]], ['u', 'b', 1, 'A', { to: 'c' }], ['u', 'a', 0, 'A', { to: 'b' }], ['u', 'd', 0], ['n', [40, 13], '2', 'move', 10], ['n', [100, 13], '1', 'fail', 10]] },
+  aguantar: { t: 'Para aguantar: 1 contra 2', d: [['h', 'a', 'foe'], ['h', 'b', 'me'], ['h', 'c'], ['h', 'd'], ['h', 'e', 'me'], ['m', 'a', 'b', 'fail', 14, 17], ['s', 'e', [112, 65]], ['u', 'a', 1, 'A', { to: 'b', back: 1 }], ['u', 'b', 0], ['u', 'e', 0], ['n', [40, 13], '1', 'fail', 10], ['n', [100, 13], '2', 'move', 10]] },
+  lejos: { t: 'Tienes que ser vecino de la pelea', box: '-6 0 220 146', q: 'Cuenta la casilla que se defiende o en la que se quiere entrar: tu unidad tiene que poder llegar a ella. Un ejército solo llega a los territorios vecinos.', d: [['h', [28, 44]], ['h', [88, 44], 'foe'], ['h', [148, 44]], ['h', [58, 96]], ['h', [118, 96]], ['h', [178, 96]], ['m', [28, 44], [88, 44], 'move', 14, 17], ['s', [178, 96], [98, 64], 1], ['u', [28, 44], 0], ['u', [88, 44], 1], ['u', [178, 96], 0]] },
+  otro: { t: 'Si cambia de destino, no cuenta', d: [...GROUND, ['s', 'd', [70, 54], 1], ['p', 'M58,44 H84', 'none', '#fbbf24', 3, { dash: '4 5', o: 0.7 }], ['p', 'M40,30 V6 M33,13 L40,5 L47,13', 'none', '#fbbf24', 4.6], ['u', 'a', 0], ['u', 'd', 0]] },
+  ajeno: { t: 'Puedes apoyar a otro jugador', d: [['h', 'a', 'other'], ['h', 'b', 'foe'], ['h', 'c'], ['h', 'd', 'me'], ['h', 'e'], ['m', 'a', 'b', 'move', 14, 17], ['s', 'd', [70, 54]], ['u', 'a', 2], ['u', 'b', 1], ['u', 'd', 0]] },
+  gana: { t: 'Gana el más fuerte', q: 'Cada unidad vale 1, y cada apoyo suma 1.', d: [['u', [52, 62], 0, 'A', { r: 22 }], ['u', [148, 62], 1, 'A', { r: 16 }], ['t', [100, 62], '>', 34, '#fbbf24'], ['n', [52, 112], '2', 'move', 15], ['n', [148, 112], '1', 'fail', 15]] },
+  empate: { t: 'Empate: nadie entra', q: 'Todos rebotan y se quedan donde estaban. Quien defendía conserva su sitio.', d: [['h', 'a', 'me'], ['h', 'b', 'foe'], ['h', 'c'], ['h', 'd'], ['h', 'e'], ['m', 'a', 'b', 'fail', 14, 17], ['u', 'b', 1], ['u', 'a', 0, 'A', { to: 'b', back: 1 }], ['n', [40, 13], '1', 'move', 10], ['n', [100, 13], '1', 'fail', 10]] },
+  vacia: { t: 'Dos a la misma vacía: rebotan', d: [['h', 'a', 'me'], ['h', 'b'], ['h', 'c', 'foe'], ['h', 'd'], ['h', 'e'], ['m', 'a', [98, 44], 'fail'], ['m', 'c', [102, 44], 'fail'], ['u', 'a', 0, 'A', { to: 'b', back: 1 }], ['u', 'c', 1, 'A', { to: 'b', back: 1 }]] },
+  corta: { t: 'Atacar a quien apoya corta el apoyo', q: 'Vale aunque el ataque rebote. Excepción: si el ataque viene de la casilla contra la que apoya, solo se corta si la expulsan. Una unidad de tu misma facción no corta nada.', d: [['h', 'a', 'me'], ['h', 'b', 'foe'], ['h', 'c'], ['h', 'd', 'me'], ['h', 'e', 'other'], ['m', 'a', 'b', 'move', 14, 17], ['m', 'e', 'd', 'fail', 14, 17], ['s', 'd', [70, 54], 1], ['u', 'a', 0], ['u', 'b', 1], ['u', 'd', 0], ['u', 'e', 2, 'A', { to: 'd', back: 1 }]] },
+  propia: { t: 'No expulsas a los tuyos', d: [['h', 'a', 'me'], ['h', 'b', 'me'], ['h', 'c'], ['h', 'd', 'me'], ['h', 'e'], ['m', 'a', 'b', 'fail', 14, 17], ['s', 'd', [70, 54]], ['u', 'a', 0], ['u', 'b', 0], ['u', 'd', 0], ['x', [100, 14], 8]] },
+  retira: { t: 'Expulsada: a un vecino libre', q: 'No puede ir a la casilla de quien la atacó ni a una donde haya habido un choque.', d: [['h', 'a', 'foe'], ['h', 'b', 'foe'], ['h', 'c'], ['h', 'd'], ['h', 'e'], ['m', 'b', 'c', 'back'], ['u', 'a', 3, null, { dim: 1 }], ['x', 'a', 8], ['u', 'b', 0, 'A', { to: 'c' }]] },
+  sinsitio: { t: 'Sin sitio: se pierde', d: [['h', 'a', 'foe'], ['h', 'b'], ['h', 'c', 'foe'], ['h', 'd', 'foe'], ['h', 'e', 'foe'], ...['a', 'c', 'd', 'e'].map(p => ['u', p, 1]), ['u', 'b', 0, 'A', { x: 1 }]] },
+  dosretiran: { t: 'Dos al mismo sitio: se pierden', d: [...GROUND, ['m', 'a', [98, 44], 'back'], ['m', 'c', [102, 44], 'back'], ['u', 'a', 0, 'A', { x: 1 }], ['u', 'c', 2, 'A', { x: 1 }]] },
+  faltan: { t: '¿Te faltan? Construyes ejércitos', q: 'Al acabar cada ciclo, en cualquier centro tuyo que esté vacío.', d: [...stars(3, 3, 52, 44, 48), ['u', [52, 96], 0], ['u', [100, 96], 0], ['o', [148, 96], 14, 'none', '#64ffda', 2.5, { dash: '4 4' }], ['t', [148, 96], '+', 24, '#64ffda']] },
+  sobran: { t: '¿Te sobran? Disuelves', q: 'Tú eliges cuáles.', d: [...stars(3, 2, 52, 44, 48), ['u', [52, 96], 0], ['u', [100, 96], 0], ['u', [148, 96], 0, 'A', { x: 1 }]] },
+  todos: { t: 'Planeta entero: +1 plaza mientras lo tengas', q: 'Puedes tener una unidad más que centros. No te la regalan: la construyes tú. Si pierdes un centro del planeta, pierdes esa plaza, y en la construcción te toca disolver si te sobran unidades.', d: [['p', 'M12,70 C40,6 160,6 188,70 Z', '#1d5c42', '#64ffda', 3], ...[30, 58, 86, 114, 142].map((x, i) => ['star', [x + 14, [56, 46, 40, 40, 46][i]], 9, '#fbbf24']), ...[30, 58, 86, 114, 142].map(x => ['u', [x, 104], 0, 'A', { r: 9 }]), ['o', [172, 104], 13, 'none', '#fbbf24', 3, { dash: '4 4' }], ['t', [172, 104.5], '+1', 13, '#fbbf24']] },
+  toca: { t: 'Unidad → orden → destino', d: [['p', PHONE, '#1b1033', '#a79fc4', 3], ['h', [86, 42], 'me', { r: 17 }], ['h', [116, 42], 'land', { r: 17 }], ['u', [86, 42], 0, 'A', { r: 8 }], ['m', [86, 42], [116, 42], 'move', 9], ...['#64ffda', '#35285a', '#35285a'].map((c, i) => ['p', `M${72 + i * 20},84 h16 v14 h-16 Z`, c, c, 2]), ['n', [48, 34], '1'], ['n', [48, 91], '2'], ['n', [154, 42], '3'], ['p', 'M60,36 L74,40 M60,91 H70 M143,42 H128', 'none', '#fbbf24', 2]] },
+  envia: { t: 'Pulsa enviar. Solo al DJ', q: 'Si no te sale «Enviar al DJ», usa WhatsApp y manda el mensaje entero, solo a él.', d: [['p', PHONE.replace('M70', 'M30'), '#1b1033', '#a79fc4', 3], ['p', 'M36,92 h48 v18 h-48 Z', '#64ffda', '#64ffda', 4], ['p', 'M44,46 L76,34 L64,64 L58,52 Z', '#fbbf24', '#000', 1.5], ['m', [100, 70], [138, 70], 'move', 0, 0], ['o', [164, 60], 14, '#a78bfa', '#000', 1.5], ['p', 'M140,104 C140,76 188,76 188,104 Z', '#a78bfa', '#000', 1.5], ['t', [164, 94], 'DJ', 14]] },
+  ultimo: { t: '¿Cambias de idea? Vale el último envío', d: [['p', 'M20,46 h56 v40 h-56 Z', '#241640', '#6b5f8f', 2.5], ['p', 'M20,46 L48,68 L76,46', 'none', '#6b5f8f', 2.5], ['x', [48, 66], 15], ['m', [84, 66], [116, 66], 'move', 0, 0], ['p', 'M124,46 h56 v40 h-56 Z', '#1d5c42', '#64ffda', 2.5], ['p', 'M124,46 L152,68 L180,46', 'none', '#64ffda', 2.5], ['v', [152, 100]]] },
+  enlace: { t: 'Tu enlace es secreto', q: 'Quien lo tenga ve lo mismo que tú y puede mandar tus órdenes.', d: [['p', 'M80,62 V46 a20,20 0 0 1 40,0 V62', 'none', '#fbbf24', 8], ['p', 'M66,62 h68 v50 h-68 Z', '#fbbf24', '#000', 2], ['o', [100, 82], 7, '#0e061c', '#0e061c', 1], ['p', 'M100,84 V98', 'none', '#0e061c', 6]] },
+  falta1: { t: '1 turno: se quedan quietas', d: [...GROUND, ['u', 'b', 0, 'A', { dim: 1 }], ['u', 'd', 0, 'A', { dim: 1 }], ['t', [152, 30], 'z', 16], ['t', [166, 18], 'z', 22]] },
+  falta2: { t: '2 seguidos: un bot te defiende', q: 'Solo protege lo que tienes: nunca ataca.', d: [['p', 'M66,48 h68 a8,8 0 0 1 8,8 v40 a8,8 0 0 1 -8,8 h-68 a8,8 0 0 1 -8,-8 v-40 a8,8 0 0 1 8,-8 Z', '#41387e', '#c4b5fd', 3], ['p', 'M100,48 V32', 'none', '#c4b5fd', 3], ['o', [100, 27], 5, '#fbbf24', '#000', 1], ['o', [84, 70], 7, '#64ffda', '#000', 1], ['o', [116, 70], 7, '#64ffda', '#000', 1], ['p', 'M84,90 H116', 'none', '#c4b5fd', 4], ['shield', [154, 98], 1.9]] },
+  vuelve: { t: 'Manda órdenes y vuelves tú', d: [['p', PHONE.replace('M70', 'M36'), '#1b1033', '#a79fc4', 3], ['v', [66, 70], 1.6], ['m', [108, 70], [140, 70], 'move', 0, 0], ['u', [166, 70], 0, 'A', { r: 18 }]] }
+};
+document.querySelectorAll('[data-c]').forEach(s => s.append(Dibujo.card(CARDS[s.dataset.c])));
 // Los apartados que se aprenden durante la partida los deja preparados la página del jugador al pulsar «Reglas».
 (() => {
   let more; try { more = JSON.parse(localStorage.getItem('ct_reglas') || 'null'); } catch (e) { /* sin almacenamiento */ }
   if (!more || !(more.add || []).length) return;
   const make = (tag, text) => { const e = document.createElement(tag); String(text).split('**').forEach((x, i) => { if (i % 2) { const b = document.createElement('b'); b.textContent = x; e.append(b); } else e.append(x); }); return e; };
   (more.hide || []).forEach(id => { const e = document.getElementById(id); if (e) e.hidden = true; });
-  document.getElementById('fase').textContent = 'Lo que lleva una raya verde al lado es lo que se ha ido sumando durante la partida.';
+  document.getElementById('fase').textContent = 'La raya verde marca lo que se ha ido sumando.';
   const last = {};
   more.add.forEach(({ after, title, blocks }) => {
     const at = last[after] || document.getElementById(after), box = document.createElement('section'); if (!at) return;
     box.className = 'new'; if (title) box.append(make('h3', title));
     blocks.forEach(b => Object.entries(b).forEach(([tag, v]) => {
+      if (tag === 'cards') { const g = document.createElement('div'); g.className = 'cards'; v.forEach(c => g.append(Dibujo.card(c))); box.append(g); return; }
       if (tag === 'p') { box.append(make('p', v)); return; }
       const list = document.createElement(tag); v.forEach(x => { if (tag === 'dl') list.append(make('dt', x[0]), make('dd', x[1])); else list.append(make('li', x)); }); box.append(list);
     }));
