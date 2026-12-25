@@ -57,7 +57,10 @@
   .wrap { display: flex; flex-wrap: wrap; gap: 8px; }
   .unit { display: block; width: 100%; text-align: left; margin-bottom: 8px; }
   .unit small { display: block; color: var(--muted); }
-  .unit.done { width: calc(100% - 22px); margin-left: 22px; padding: 6px 12px; border-style: dashed; color: var(--muted); } .unit.done small { color: var(--mint); } .unit.todo { border-left: 4px solid var(--gold); }
+  .given { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px 22px; } .given .unit { flex: 1; min-width: 0; width: auto; margin: 0; } .given .x { flex: none; width: 44px; padding: 0; color: var(--muted); } .given .x:hover { color: #ff8a94; border-color: #ff8a94; }
+  .miss, .unit.done small.miss { color: var(--gold); } .fix { flex-basis: 100%; border-color: var(--gold); color: var(--gold); font-size: 13.5px; padding: 7px 10px; }
+  .dock { position: sticky; bottom: -14px; z-index: 1; margin: 0 -14px 6px; padding: 8px 14px; background: var(--bg); } .dock button { width: 100%; }
+  .unit.done { padding: 6px 12px; border-style: dashed; color: var(--muted); } .unit.done small { color: var(--mint); } .unit.todo { border-left: 4px solid var(--gold); }
   #act .next { white-space: nowrap; border-color: var(--gold); } #act .next kbd { font: inherit; font-size: 12px; color: var(--muted); } @media (max-width: 760px) { #act .next kbd { display: none; } }
   ul { margin: 0; padding-left: 18px; } li { margin: 3px 0; }
   #msg { max-width: 460px; margin: 12vh auto; padding: 20px; text-align: center; grid-column: 1 / -1; }
@@ -104,7 +107,7 @@
 <script>
 (() => {
   // versión: nombre de color CSS y su número (igual que en version.js)
-  const VERSION = { num: 75, name: 'LightPink' };
+  const VERSION = { num: 76, name: 'LightSalmon' };
   { const v = document.getElementById('ver'); v.style.setProperty('--ver', VERSION.name.toLowerCase()); v.setAttribute('aria-label', `Versión ${VERSION.num}, ${VERSION.name}`); v.lastChild.textContent = `v${VERSION.num} · ${VERSION.name}`;
     const [r, g, b] = getComputedStyle(v.firstChild).backgroundColor.match(/\d+/g).map(Number);
     if (0.299 * r + 0.587 * g + 0.114 * b < 110) v.style.background = '#ece8f8'; }
@@ -283,6 +286,17 @@
     s('circle', { cx: x, cy: y, r: 7, fill: '#0e061c', stroke: bad ? '#ff5d5d' : color, 'stroke-width': 1.8 }, e);
     s('text', { x, y: y + 0.4, 'font-size': 7.6, 'font-weight': 800, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: bad ? '#ff8a94' : '#fff' }, e, bad ? '✕' : text);
   }
+  // Las dos mitades de una acción conjunta: la flecha de quien va (a → b) y el arco de quien lo acepta, desde b hasta el centro de esa flecha.
+  // Sin aceptar, en ese centro queda solo el hueco apagado del simbolito.
+  function accept(g, a, b, on) {
+    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, L = Math.hypot(x - b.x, y - b.y) || 1, k = Math.max(15, L * 0.6), e = s('g', { 'pointer-events': 'none' }, g);
+    if (on) {
+      const c = { x: (x + b.x) / 2 - (y - b.y) / L * k, y: (y + b.y) / 2 + (x - b.x) / L * k }, D = Math.hypot(c.x - b.x, c.y - b.y) || 1, d = `M${b.x + (c.x - b.x) * 10 / D},${b.y + (c.y - b.y) * 10 / D} Q${c.x},${c.y} ${x},${y}`;
+      [['#000', 4.4], [INK.load, 2.6]].forEach(([q, w]) => s('path', { d, fill: 'none', stroke: q, 'stroke-width': w }, e));
+    }
+    s('circle', { cx: x, cy: y, r: 8, fill: on ? INK.load : '#0e061c', stroke: on ? '#000' : INK.load, 'stroke-width': 1.6, 'stroke-dasharray': on ? null : '3 2.4' }, e);
+    s('path', { d: 'M0,-6 V-1.2 M-2.6,-3.6 L0,-1 L2.6,-3.6 M-5.2,1 H5.2 L3.4,5 H-3.4 Z', transform: `translate(${x},${y + 0.4})`, fill: 'none', stroke: on ? '#1c0626' : INK.load, 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: on ? null : 0.6 }, e);
+  }
   function shield(g, a) {
     s('circle', { cx: a.x, cy: a.y, r: 11.5, fill: 'none', stroke: INK.support, 'stroke-width': 2.6, class: 'tok' }, g);
     s('path', { d: `M${a.x - 15},${a.y + 3} l5.5,-2 l5.5,2 v4.5 q0,4.5 -5.5,7 q-5.5,-2.5 -5.5,-7 Z`, fill: INK.support, stroke: '#000', 'stroke-width': 1.3, 'stroke-linejoin': 'round', class: 'tok' }, g);
@@ -293,16 +307,18 @@
     if (V.phase === 'retreats') { list.forEach(([a, b]) => { if (at[a] && at[b]) flee(g, { x: at[a].x + 14, y: at[a].y - 8 }, at[b]); }); return; }
     const goes = (a, b) => list.some(c => c[1] === a && c[2] === b && 'mdp'.includes(c[0]));
     list.filter(c => 'sc'.includes(c[0])).forEach(([k, u, to, t]) => { if (at[u] && at[t] && at[to] && t !== to && !goes(t, to)) arrow(g, at[t], at[to], '#fff', 3.4, 10, true); });
+    const late = s('g', {});   // encima de todas las flechas
     list.forEach(([k, u, to, t]) => {
       const a = at[u], b = at[to], c = at[t]; if (!a) return;
       if (k === 'h') shield(g, a);
       else if (k === 'm' && b) arrow(g, a, b, INK.move);
       else if (k === 'p') { const e = at['>' + to]; if (e) arrow(g, a, e, INK.far); else { s('circle', { cx: a.x, cy: a.y, r: 12, fill: 'none', stroke: INK.far, 'stroke-width': 3, class: 'tok' }, g); } }
       else if (k === 'd' && b) arrow(g, a, b, INK.load);
-      else if (k === 'e' && c) arrow(g, a, c, INK.load, 3.4);
-      else if (k === 'r' && c) { arrow(g, c, a, INK.load, 3.4); }
+      else if (k === 'e' && c) { arrow(g, a, c, INK.move); if (!has(['r', t, '', u])) accept(late, a, c, false); }
+      else if (k === 'r' && c) { if (!has(['e', t, '', u])) arrow(g, c, a, '#fff', 3.4, 10, true); accept(late, c, a, true); }
     });
     list.filter(c => 'sc'.includes(c[0])).forEach(([k, u, to, t]) => { if (!at[u] || !at[t] || !at[to]) return; const id = t + '>' + to; seen[id] = (seen[id] || 0) + 1; help(g, at[u], at[t], at[to], k === 's' ? INK.support : INK.load, '+1', false, seen[id] - 1, k === 'c'); });
+    g.append(late);
   }
 
   // Pieza del dibujo de un planeta; las que llevan otras dentro son degradados.
@@ -447,13 +463,23 @@
   }
   // Unidades que esperan orden, y salto a la siguiente (botón o tecla N).
   const needs = () => (V.landing || V.build ? [] : V.units.filter(u => !draft[u.id])), waits = id => !V.landing && !V.build && !draft[id] && V.units.some(u => u.id === id);
-  let lastPick = null;
+  let lastPick = null, last = null;   // última unidad elegida y última orden dada
   function nextUnit() {
     const all = V.units, k = all.findIndex(u => u.id === lastPick), u = [...all.slice(k + 1), ...all.slice(0, k + 1)].find(x => !draft[x.id]);
     if (u) { pick(u); centre(u.id); }
   }
   // con el mapa ampliado, lleva la unidad al centro
   function centre(id) { const n = V.planets.flatMap(p => p.nodes).find(x => x.id === id); if (n && box) { box.x = n.x - box.w / 2; box.y = n.y - box.h / 2; if (zoomed()) applyBox(); else { box = null; drawMap(); } } }
+  // Órdenes que necesitan la de otra unidad: qué falta, y la opción que lo completa si esa unidad es tuya.
+  const has = code => Object.values(draft).some(l => key(l) === JSON.stringify(code));
+  const find = (list, k) => { for (const o of list) { const x = o.opts ? find(o.opts, k) : key(o) === k && o; if (x) return x; } return null; };
+  const half = l => l && l.mate && !has(l.mate) ? l : null;
+  function complete(l) { const u = V.units.find(x => x.id === l.mate[1]), o = u && find(u.menu, JSON.stringify(l.mate)); if (o) { draft[u.id] = o; note = '✓ ' + o.text; save(); render(); } }
+  const fixer = l => l && l.fix ? h('button', { class: 'fix', onclick: () => complete(l) }, l.fix) : null;
+  // ¿Hay algo puesto que el DJ todavía no tiene?
+  const unsent = () => !!V.box && !preview && !!mine && !sentNow() && (V.landing ? picks().length >= wanted() : !!Object.keys(draft).length || !!sent());
+  function drop1(id) { delete draft[id]; note = ''; save(); render(); }
+  function dropAll() { if (!confirm('¿Quitar todas tus órdenes de este turno?')) return; draft = {}; sel = null; trail = []; note = ''; save(); render(); }
   const left = () => { const n = needs().length; return n ? `${n === 1 ? 'falta' : 'faltan'} ${n}` : 'todas con orden'; };
   window.addEventListener('keydown', e => { if (V && e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !$('hello').open && !(e.target.matches && e.target.matches('input, textarea, select'))) { e.preventDefault(); nextUnit(); } });
   function pick(u) {
@@ -467,8 +493,8 @@
   function showList() { if (options().some(o => !o.node)) open = true; }
   function choose(o) {
     note = '';
-    if (o.opts) { trail.push(o); showList(); render(); return; }
-    draft[sel.id] = o; note = '✓ ' + o.text; open = false; sel = null; trail = []; save(); render();
+    if (o.opts) { trail.push(o); if (o.part) open = false; showList(); render(); return; }
+    draft[sel.id] = o; note = '✓ ' + o.text; last = o; open = false; sel = null; trail = []; save(); render();
   }
 
   // arrastrar con un dedo, ampliar con dos o con la rueda
@@ -538,9 +564,9 @@
   }
   function sendBox() {
     const direct = V.box && !preview && mine, x = direct && sent(), same = direct && sentNow();
-    const n = Object.keys(draft).length, none = !n || (V.landing && n < wanted()), done = h('span', { class: 'muted', role: 'status' });
-    return [h('h2', { id: 'send' }, 'Enviar'), direct ? h('button', { class: 'primary', id: 'direct', style: 'width:100%;margin-bottom:6px', disabled: none || same || sending ? '' : null, onclick: sendOrders }, sending ? 'Enviando…' : same ? '✓ Enviadas al DJ' : x ? 'Enviar los cambios al DJ' : 'Enviar al DJ') : null,
-      direct ? h('p', { class: 'muted', role: 'status', style: 'margin:0 0 12px' }, sendNote || (same ? `Enviadas a las ${new Date(x.t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}. Puedes cambiarlas y enviarlas otra vez hasta que el DJ resuelva.` : x ? 'Has cambiado algo desde el último envío: envíalas otra vez para que cuente.' : needs().length ? `Ojo: ${left()} por ordenar.` : 'Solo las ve el DJ.')) : null,
+    const n = Object.keys(draft).length, none = V.landing ? n < wanted() : !n, stuck = none && !(direct && x && !V.landing), done = h('span', { class: 'muted', role: 'status' });
+    return [h('h2', { id: 'send' }, 'Enviar'), direct ? h('div', { class: 'dock' }, h('button', { class: 'primary', id: 'direct', disabled: stuck || same || sending ? '' : null, onclick: sendOrders }, sending ? 'Enviando…' : same ? '✓ Enviadas al DJ' : x ? 'Enviar los cambios al DJ' : 'Enviar al DJ')) : null,
+      direct ? h('p', { class: 'muted', role: 'status', style: 'margin:0 0 12px' }, sendNote || (same && !n ? 'El DJ ya sabe que las has quitado todas.' : x && !n ? 'Las has quitado todas: envíalo para que el DJ deje de tener las anteriores.' : same ? `Enviadas a las ${new Date(x.t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}. Puedes cambiarlas y enviarlas otra vez hasta que el DJ resuelva.` : x ? 'Has cambiado algo desde el último envío: envíalas otra vez para que cuente.' : needs().length ? `Ojo: ${left()} por ordenar.` : 'Solo las ve el DJ.')) : null,
       h('div', { class: 'wrap' }, h('button', { class: direct ? null : 'primary', disabled: none ? '' : null, onclick: () => window.open('https://wa.me/?text=' + encodeURIComponent(message()), '_blank', 'noopener') }, 'Enviar por WhatsApp'),
       h('button', { id: 'copy', disabled: none ? '' : null, onclick: async () => {
         try { await navigator.clipboard.writeText(message()); done.textContent = 'Copiado.'; }
@@ -587,7 +613,9 @@
       if (!V.units.length) out.push(h('p', { class: 'muted' }, V.phase === 'retreats' ? 'No tienes que retirar nada.' : 'Todavía no tienes unidades.'));
       if (V.units.length) out.push(h('p', { class: 'muted', role: 'status' }, needs().length ? `${left()[0].toUpperCase() + left().slice(1)} por ordenar. Las que ya tienen orden están debajo.` : 'Todas tienen orden.'));
       [...needs(), ...V.units.filter(u => draft[u.id])].forEach(u => { const l = draft[u.id];
-        out.push(h('button', { class: 'unit' + (l ? ' done' : ' todo'), onclick: () => pick(u) }, (l ? '✓ ' : '') + u.label, h('small', {}, l ? l.text : V.phase === 'retreats' ? 'Sin orden (se disuelve)' : 'Sin orden (mantiene)'))); });
+        const b = h('button', { class: 'unit' + (l ? ' done' : ' todo'), onclick: () => pick(u) }, (l ? '✓ ' : '') + u.label, h('small', {}, l ? l.text : V.phase === 'retreats' ? 'Sin orden (se disuelve)' : 'Sin orden (mantiene)'), half(l) ? h('small', { class: 'miss' }, l.miss) : null);
+        out.push(l ? h('div', { class: 'given' }, b, h('button', { class: 'x', 'aria-label': 'Quitar la orden de ' + u.label, title: 'Quitar esta orden', onclick: () => drop1(u.id) }, '✕'), fixer(half(l))) : b); });
+      if (Object.keys(draft).length) out.push(h('button', { id: 'drop-all', onclick: dropAll }, 'Quitar todas las órdenes'));
       if (V.units.length) out.push(...sendBox());
     }
     return out;
@@ -630,13 +658,16 @@
       const cur = trail[trail.length - 1], onMap = options().some(o => o.node);
       out.push(h('div', { class: 'line' }, h('b', {}, sel.label), trail.length && !wide.matches ? h('button', { 'aria-expanded': String(open), onclick: () => { open = !open; render(); } }, open ? 'Lista ▾' : 'Lista ▴') : null, nextButton(), x('✕', 'Cerrar', () => { sel = null; trail = []; open = false; render(); })),
         h('div', { class: 'quick' }, sel.menu.map(m => h('button', { class: trail[0] === m ? 'on' : null, 'aria-pressed': trail[0] === m, onclick: () => { trail = []; open = false; choose(m); } }, m.label))),
-        h('p', { class: 'muted' }, trail.length > 1 ? `${trail[0].label} a ${trail[1].label}: toca adónde va${options().some(o => o.node === trail[1].node) ? ', o la misma unidad para que se mantenga' : ''}.`
+        h('p', { class: 'muted' }, cur && cur.opts.some(o => o.part) ? `${trail[0].label} a ${cur.label}: elige a cuál de los dos.` : trail.length > 1 ? `${trail[0].label} a ${trail[1].label}: toca adónde va${options().some(o => o.node === trail[1].node) ? ', o la misma unidad para que se mantenga' : ''}.`
           : cur && cur.help ? cur.help : cur && onMap && cur.opts.some(o => o.opts) ? 'Toca en el mapa la unidad.' : onMap ? 'Toca un destino en el mapa.' : trail.length ? 'Elige en la lista.' : 'Elige una orden.'));
       return out;
     }
     const n = Object.keys(draft).length, total = V.landing ? wanted() : V.build ? V.build.max : V.units.length;
     if (!total) return note ? [h('p', { class: 'muted', style: 'margin:0', role: 'status' }, note)] : out;
-    out.push(h('div', { class: 'line' }, h('span', { class: 'muted', role: 'status' }, V.landing || V.build ? note || `${n} de ${total} elegidas.` : note ? `${note} · ${left()}` : `${left()[0].toUpperCase() + left().slice(1)}${needs().length ? ' por ordenar' : ''}.`), nextButton(), n ? h('button', { class: 'primary', onclick: () => { open = true; render(); const t = $('send'); if (t) t.scrollIntoView({ block: 'start' }); } }, V.box && !preview && mine && sentNow() ? '✓ Enviadas' : 'Enviar…') : null));
+    out.push(h('div', { class: 'line' }, h('span', { class: 'muted', role: 'status' }, V.landing || V.build ? note || `${n} de ${total} elegidas.` : note ? `${note} · ${left()}` : `${left()[0].toUpperCase() + left().slice(1)}${needs().length ? ' por ordenar' : ''}.`), nextButton()));
+    const lack = note && !V.landing && !V.build && last && has(last.code) && half(last);
+    if (lack) out.push(h('p', { class: 'miss', role: 'status' }, lack.miss, ' ', fixer(lack)));
+    else if (!needs().length && !V.landing && !V.build && V.box && !preview && mine) out.push(h('p', { class: 'muted' }, unsent() ? 'Sin enviar: hazlo en «Órdenes».' : '✓ Enviadas al DJ.'));
     return out;
   }
 
@@ -649,7 +680,7 @@
       h('span', { class: 'muted' }, `${When(V.cycle)} · ${phase}`), h('span', { class: 'muted purse' }, me.purse), h('a', { class: 'muted', href: 'reglas.html', target: '_blank', rel: 'noopener', onclick: leaveSheet }, 'Reglas'));
     $('nav').replaceChildren(...Object.entries(NAV).map(([t, [label, d]]) => {
       const g = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); s('path', { d }, g);
-      return h('button', { role: 'tab', 'data-tab': t, class: t === 'noticias' && news ? 'new' : null, 'aria-selected': t === tab, 'aria-expanded': t === tab && (open || wide.matches), onclick: () => setTab(t) }, g, label);
+      return h('button', { role: 'tab', 'data-tab': t, class: (t === 'noticias' && news) || (t === 'ordenes' && unsent()) ? 'new' : null, 'aria-selected': t === tab, 'aria-expanded': t === tab && (open || wide.matches), onclick: () => setTab(t) }, g, label);
     }));
     $('act').replaceChildren(...actBar());
     side.hidden = !open && !wide.matches;
