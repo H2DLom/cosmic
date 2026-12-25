@@ -100,7 +100,7 @@
 <script>
 (() => {
   // versión: nombre de color CSS y su número (igual que en version.js)
-  const VERSION = { num: 70, name: 'LightCyan' };
+  const VERSION = { num: 72, name: 'LightGray' };
   { const v = document.getElementById('ver'); v.style.setProperty('--ver', VERSION.name.toLowerCase()); v.setAttribute('aria-label', `Versión ${VERSION.num}, ${VERSION.name}`); v.lastChild.textContent = `v${VERSION.num} · ${VERSION.name}`;
     const [r, g, b] = getComputedStyle(v.firstChild).backgroundColor.match(/\d+/g).map(Number);
     if (0.299 * r + 0.587 * g + 0.114 * b < 110) v.style.background = '#ece8f8'; }

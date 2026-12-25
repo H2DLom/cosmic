@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Acceso</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: #0e061c; color: #e6e0f5; font: 16px/1.45 system-ui, sans-serif; }
+  main { width: 100%; max-width: 380px; }
+  h1 { font-size: 20px; margin: 0 0 6px; } p { margin: 0 0 14px; color: #9a8fb8; }
+  label { display: block; margin: 0 0 12px; } input { display: block; width: 100%; margin-top: 4px; }
+  input, button { font: inherit; color: inherit; background: #1d1236; border: 1px solid #36275a; border-radius: 8px; padding: 11px 12px; }
+  button { width: 100%; cursor: pointer; margin-bottom: 8px; } button:disabled { opacity: .5; }
+  button.main { background: #64ffda; color: #04121a; border-color: #64ffda; font-weight: 700; }
+  button.link { background: none; border: 0; color: #9a8fb8; text-decoration: underline; font-size: 14px; }
+  #say { min-height: 1.45em; } #say.bad { color: #ff8a94; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <form id="first" hidden>
+    <h1>Primera vez en este dispositivo</h1>
+    <p>Pega tu llave de GitHub y elige una contraseña. La llave se guarda cifrada, solo en este navegador.</p>
+    <label>Llave de GitHub<input type="password" id="key" autocomplete="off" required></label>
+    <label>Contraseña nueva (8 letras o más)<input type="password" id="pass-new" autocomplete="new-password" minlength="8" required></label>
+    <button class="main">Entrar</button>
+  </form>
+  <form id="back" hidden>
+    <h1>Acceso</h1>
+    <label>Contraseña<input type="password" id="pass" autocomplete="current-password" required></label>
+    <button class="main">Entrar</button>
+    <button type="button" class="link" id="forget">Olvidar este dispositivo o cambiar la llave</button>
+  </form>
+  <div id="choose" hidden>
+    <h1>Hay dos versiones</h1>
+    <p>En este dispositivo quedaron cambios sin guardar, y desde otro también se cambió. ¿Con cuál sigues?</p>
+    <button class="main" data-pick="remote">La guardada en GitHub</button><button data-pick="draft">La de este dispositivo</button>
+  </div>
+  <p id="say" role="status"></p>
+</main>
+<script>
+(() => {
+  // Página de entrada: con la llave trae el resto desde un repositorio privado. Aquí no hay nada más que ver.
+  const LOCAL = location.hostname === '127.0.0.1';   // pruebas con un GitHub simulado
+  const API = LOCAL ? location.origin + '/api' : 'https://api.github.com';
+  const OWNER = 'H2DLom', HOME = 'cosmic-dj', PUB = 'cosmic', SAVE = 'partida.json.gz';
+  const KEEP = 'ct_llave', META = 'ct_nube', DRAFT = 'ct_dj_v1';
+  const $ = id => document.getElementById(id), enc = new TextEncoder(), dec = new TextDecoder();
+  const say = (t, bad) => { $('say').textContent = t || ''; $('say').className = bad ? 'bad' : ''; };
+  const show = id => ['first', 'back', 'choose'].forEach(x => { $(x).hidden = x !== id; });
+
+  // ---- bytes
+  const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); };
+  const unb64 = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
+  const pipe = async (u8, t) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(t)).arrayBuffer());
+  const zip = text => pipe(enc.encode(text), new CompressionStream('gzip')), unzip = async u8 => dec.decode(await pipe(u8, new DecompressionStream('gzip')));
+
+  // ---- llave cifrada con la contraseña
+  async function lock(pass, salt) {
+    const k = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000 }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function keepKey(token, pass) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await lock(pass, salt), enc.encode(token)));
+    localStorage.setItem(KEEP, JSON.stringify({ s: b64(salt), i: b64(iv), c: b64(ct) }));
+  }
+  async function openKey(pass) {
+    const k = JSON.parse(localStorage.getItem(KEEP));
+    return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(k.i) }, await lock(pass, unb64(k.s)), unb64(k.c)));
+  }
+
+  // ---- GitHub
+  let token = '', expires = null;
+  const fail = (text, more) => Object.assign(new Error(text), more);
+  async function api(path, body, method) {
+    let r;
+    try {
+      r = await fetch(`${API}/repos/${OWNER}/${path}`, { method: method || (body ? 'PUT' : 'GET'), cache: 'no-store', body: body ? JSON.stringify(body) : undefined,
+        headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } });
+    } catch (e) { throw fail('No hay conexión con GitHub. Prueba otra vez en un momento.', { offline: true }); }
+    const until = r.headers.get('github-authentication-token-expiration'); if (until) expires = new Date(until.replace(' UTC', 'Z').replace(' ', 'T'));
+    if (r.ok) return r.json();
+    if (r.status === 401) throw fail('GitHub no acepta la llave: puede que haya caducado o que la hayas anulado. Crea otra y vuelve a ponerla.', { status: 401 });
+    if (r.status === 409 || (r.status === 422 && body)) throw fail('Alguien lo ha cambiado antes.', { conflict: true, status: r.status });
+    if (r.status === 403 || r.status === 429) throw fail(r.headers.get('x-ratelimit-remaining') === '0' || r.status === 429 ? 'GitHub pide esperar un rato antes de seguir.' : 'La llave no tiene permiso para escribir. Revisa que tenga «Contents: Read and write».', { status: r.status });
+    if (r.status === 404) throw fail(`La llave no llega al repositorio ${path.split('/')[0]}. Revisa que lo hayas incluido al crearla.`, { status: 404 });
+    throw fail('GitHub ha respondido con un error (' + r.status + '). Prueba otra vez en un momento.', { status: r.status });
+  }
+  const list = async (repo, dir = '') => Object.fromEntries((await api(`${repo}/contents/${dir}`)).map(f => [f.name, f.sha]));
+  const blob = async (repo, sha) => unb64((await api(`${repo}/git/blobs/${sha}`)).content);
+  const who = { name: OWNER, email: OWNER + '@users.noreply.github.com' };   // que el historial no enseñe ningún correo
+  const put = async (repo, path, u8, sha, message) => (await api(`${repo}/contents/${path}`, { message, content: b64(u8), sha, author: who, committer: who })).content.sha;
+
+  // ---- lo que usa el panel
+  let files = {}, saveSha = null;
+  const meta = dirty => { try { localStorage.setItem(META, JSON.stringify({ sha: saveSha, dirty })); } catch (e) { /* sin sitio */ } };
+  const text = async name => { if (!files[name]) throw fail('Falta ' + name + ' en el repositorio privado.'); return dec.decode(await blob(HOME, files[name])); };
+  // Una página suelta con sus programas dentro.
+  async function whole(name, head = '') {
+    let page = await text(name);
+    const srcs = [...page.matchAll(/<script src="([^"?]+)[^"]*"><\/script>/g)], codes = await Promise.all(srcs.map(m => text(m[1])));
+    srcs.forEach((m, i) => { page = page.replace(m[0], () => '<script>' + codes[i] + '<\/script>'); });
+    return page.replace('<head>', () => '<head>' + head);
+  }
+  const cloud = {
+    start: null, dirty: false,
+    meta,
+    get daysLeft() { return expires ? Math.floor((expires - Date.now()) / 864e5) : null; },
+    map: async () => { const m = await list(HOME, 'maps'); return dec.decode(await blob(HOME, m['cosmic_tournament.json'])); },
+    frame: async (name, inGame) => URL.createObjectURL(new Blob([await whole(name, inGame ? '<script>window.CT_INGAME = true<\/script>' : '')], { type: 'text/html' })),
+    // Guardar: GitHub la rechaza si la de allí no es la última que vimos, así un dispositivo no pisa a otro.
+    async save(json, force) {
+      if (force) saveSha = (await list(HOME))[SAVE];
+      saveSha = await put(HOME, SAVE, await zip(json), saveSha || undefined, 'Partida'); meta(false);
+    },
+    changed: async () => ((await list(HOME))[SAVE] || null) !== saveSha,
+    async pull() { const sha = (await list(HOME))[SAVE]; const t = await unzip(await blob(HOME, sha)); saveSha = sha; meta(false); return t; },
+    // Publicar: si las páginas de los jugadores han cambiado, van delante de las vistas.
+    async publish(views) {
+      const [mine, theirs] = await Promise.all([list(HOME), list(PUB)]);
+      for (const [from, to] of [['jugador.html', 'index.html'], ['reglas.html', 'reglas.html']])
+        if (mine[from] && mine[from] !== theirs[to]) await put(PUB, to, await blob(HOME, mine[from]), theirs[to], 'Página');
+      await put(PUB, 'vistas.json', enc.encode(views), theirs['vistas.json'], 'Turno');
+    },
+    // ¿Se ve ya en la página? Pregunta cada 10 segundos durante 6 minutos.
+    async live(views) {
+      for (let i = 0; i < 36; i++) {
+        try { const r = await fetch('vistas.json?t=' + Date.now(), { cache: 'no-store' }); if (r.ok && await r.text() === views) return true; } catch (e) { /* sin conexión: se vuelve a probar */ }
+        await new Promise(ok => setTimeout(ok, LOCAL ? 300 : 10000));
+      }
+      return false;
+    }
+  };
+
+  async function enter() {
+    say('Abriendo…');
+    [files] = await Promise.all([list(HOME), list(PUB)]);
+    if (!files['dj.html']) throw fail('El repositorio privado todavía está vacío: faltan los archivos del panel.');
+    const page = await whole('dj.html');
+    let m = null, draft = null; try { m = JSON.parse(localStorage.getItem(META)); draft = JSON.parse(localStorage.getItem(DRAFT)); } catch (e) { /* nada */ }
+    const kept = m && m.dirty && draft && draft.game ? JSON.stringify({ kind: 'ct-game', map: draft.mapRaw, game: draft.game, orders: draft.orders, retreats: draft.retreats }) : null;
+    let use = 'remote';
+    if (files[SAVE]) { saveSha = files[SAVE]; cloud.start = await unzip(await blob(HOME, saveSha)); }
+    if (kept && kept !== cloud.start) {
+      use = 'draft';
+      if (files[SAVE] && m.sha !== files[SAVE]) { say(''); show('choose'); use = await new Promise(ok => document.querySelectorAll('[data-pick]').forEach(b => { b.onclick = () => ok(b.dataset.pick); })); }
+    }
+    if (use === 'draft') { cloud.start = kept; cloud.dirty = true; } else meta(false);
+    window.CTCloud = cloud;
+    document.open(); document.write(page); document.close();
+  }
+  const busy = on => document.querySelectorAll('button').forEach(b => { b.disabled = on; });
+  $('first').onsubmit = async e => {
+    e.preventDefault(); busy(true); say('Comprobando la llave…');
+    try { token = $('key').value.trim(); await Promise.all([list(HOME), list(PUB)]); await keepKey(token, $('pass-new').value); $('key').value = ''; busy(false); await enter(); }
+    catch (x) { busy(false); say(x.message, true); }
+  };
+  $('back').onsubmit = async e => {
+    e.preventDefault(); busy(true); say('Abriendo…');
+    try { token = await openKey($('pass').value); } catch (x) { busy(false); $('pass').select(); say('Esa no es la contraseña.', true); return; }
+    try { busy(false); await enter(); } catch (x) { say(x.message, true); }
+  };
+  $('forget').onclick = () => {
+    let m = {}; try { m = JSON.parse(localStorage.getItem(META)) || {}; } catch (e) { /* nada */ }
+    if (!confirm((m.dirty ? 'OJO: aquí quedan cambios sin guardar en GitHub y se perderán. ' : '') + '¿Borrar de este dispositivo la llave y la copia? Lo guardado en GitHub no se toca.')) return;
+    [KEEP, META, DRAFT].forEach(k => localStorage.removeItem(k)); say(''); show('first');
+  };
+  if (!window.CompressionStream || !(window.crypto || {}).subtle) say('Este navegador es demasiado antiguo. Actualízalo o usa otro.', true);
+  else show(localStorage.getItem(KEEP) ? 'back' : 'first');
+})();
+</script>
+</body>
+</html>
