@@ -107,7 +107,7 @@
 <script>
 (() => {
   // versión: nombre de color CSS y su número (igual que en version.js)
-  const VERSION = { num: 77, name: 'LightSeaGreen' };
+  const VERSION = { num: 78, name: 'LightSkyBlue' };
   { const v = document.getElementById('ver'); v.style.setProperty('--ver', VERSION.name.toLowerCase()); v.setAttribute('aria-label', `Versión ${VERSION.num}, ${VERSION.name}`); v.lastChild.textContent = `v${VERSION.num} · ${VERSION.name}`;
     const [r, g, b] = getComputedStyle(v.firstChild).backgroundColor.match(/\d+/g).map(Number);
     if (0.299 * r + 0.587 * g + 0.114 * b < 110) v.style.background = '#ece8f8'; }
@@ -261,7 +261,24 @@
 
   // Símbolos: el movimiento es una flecha gruesa; el apoyo, una línea fina con un «+1» en la punta; mantener, un escudo.
   const INK = { move: '#fbbf24', support: '#7dd3fc', load: '#f0abfc', far: '#c084fc', back: '#f1edfb' };
+  // De una casilla de arriba a otra, la flecha se comba hacia el planeta para no pasar por encima de la que haya en medio.
+  function bow(a, b) {
+    if (a.type !== 'orbit' || b.type !== 'orbit' || a.id === b.id) return null;
+    const land = V.planets[planet].nodes.filter(n => n.type === 'land'), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; if (!land.length) return null;
+    const cx = land.reduce((t, n) => t + n.x, 0) / land.length - m.x, cy = land.reduce((t, n) => t + n.y, 0) / land.length - m.y, D = Math.hypot(cx, cy) || 1, k = Math.min(34, 10 + Math.hypot(b.x - a.x, b.y - a.y) * 0.22);
+    return { x: m.x + cx / D * k * 2, y: m.y + cy / D * k * 2 };   // punto de control de la curva
+  }
+  const along = (a, c, b, t) => ({ x: (1 - t) * (1 - t) * a.x + 2 * t * (1 - t) * c.x + t * t * b.x, y: (1 - t) * (1 - t) * a.y + 2 * t * (1 - t) * c.y + t * t * b.y });
   function arrow(g, a, b, color, w = 4.5, from = 10, faint) {
+    const C = bow(a, b);
+    if (C) {
+      const D = Math.hypot(b.x - C.x, b.y - C.y) || 1, ux = (b.x - C.x) / D, uy = (b.y - C.y) / D, x = b.x - ux * 9, y = b.y - uy * 9, k = w * 2.5, q = s('g', { 'pointer-events': 'none', opacity: faint ? 0.5 : null }, g), E = Math.hypot(C.x - a.x, C.y - a.y) || 1;
+      [['#000', w + 2.6, 1.6], [color, w, 0]].forEach(([c, t, m]) => {
+        s('path', { d: `M${a.x + (C.x - a.x) / E * from},${a.y + (C.y - a.y) / E * from} Q${C.x},${C.y} ${x - ux * k * 0.8},${y - uy * k * 0.8}`, fill: 'none', stroke: c, 'stroke-width': t }, q);
+        s('polygon', { points: `${x},${y} ${x - ux * k - uy * k * 0.62},${y - uy * k + ux * k * 0.62} ${x - ux * k + uy * k * 0.62},${y - uy * k - ux * k * 0.62}`, fill: c, stroke: c, 'stroke-width': m * 1.6, 'stroke-linejoin': 'round' }, q);
+      });
+      return;
+    }
     const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, x = b.x - ux * 7, y = b.y - uy * 7, k = w * 2.5, q = s('g', { 'pointer-events': 'none', opacity: faint ? 0.5 : null }, g);
     [['#000', w + 2.6, 1.6], [color, w, 0]].forEach(([c, t, m]) => {
       s('line', { x1: a.x + ux * from, y1: a.y + uy * from, x2: x - ux * k * 0.8, y2: y - uy * k * 0.8, stroke: c, 'stroke-width': t }, q);
@@ -278,7 +295,7 @@
   // `dots`: convoy; línea de puntos hasta la tropa que se lleva, para que no se confunda con un apoyo
   function help(g, a, q, z, color, text, bad, nth = 0, dots) {
     // desde quien ayuda (a) hasta el movimiento q → z, o hasta la unidad q si se mantiene
-    const L = Math.hypot(a.x - q.x, a.y - q.y) || 1, t = 0.5 - 0.17 * nth, hold = q === z, x = hold ? q.x + (a.x - q.x) * 17 / L : q.x + (z.x - q.x) * t, y = hold ? q.y + (a.y - q.y) * 17 / L : q.y + (z.y - q.y) * t;
+    const L = Math.hypot(a.x - q.x, a.y - q.y) || 1, t = 0.5 - 0.17 * nth, hold = q === z, C = !hold && bow(q, z), P = C && along(q, C, z, t), x = P ? P.x : hold ? q.x + (a.x - q.x) * 17 / L : q.x + (z.x - q.x) * t, y = P ? P.y : hold ? q.y + (a.y - q.y) * 17 / L : q.y + (z.y - q.y) * t;
     const D = Math.hypot(x - a.x, y - a.y) || 1; a = { x: a.x + (x - a.x) * 10 / D, y: a.y + (y - a.y) * 10 / D };   // sale del borde de la ficha
     const d = `M${a.x},${a.y} Q${(a.x + x) / 2 - (y - a.y) * 0.14},${(a.y + y) / 2 + (x - a.x) * 0.14} ${x},${y}`, e = s('g', { 'pointer-events': 'none' }, g);
     [['#000', dots ? 5.4 : 4], [color, dots ? 3.4 : 2.2]].forEach(([c, w]) => s('path', { d, fill: 'none', stroke: c, 'stroke-width': w, ...(dots ? { 'stroke-dasharray': '.1 7', 'stroke-linecap': 'round' } : {}) }, e));
